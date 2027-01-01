@@ -79,9 +79,10 @@ $pronosAwaitingResult = countUserAwaitingResultPredictions($pdo, $userId);
 $savedTicketRows = getUserTicket($pdo, $userId);
 $savedTicketItems = array_map('ticketItemToArray', $savedTicketRows);
 $savedTicketGain = 0;
-foreach ($savedTicketItems as $item) {
-    $savedTicketGain += (int) $item['points'];
-}
+$openTickets = getUserTickets($pdo, $userId, true);
+$doneTickets = getUserTickets($pdo, $userId, false, 15);
+$openSimples = array_values(array_filter($savedTicketItems, static fn ($i) => empty($i['ticket_id'])));
+$savedTicketGain = array_sum(array_column($openTickets, 'points_max')) + array_sum(array_column($openSimples, 'points'));
 
 $stats = getUserPredictionStats($pdo, $userId);
 $history = getUserPredictionHistory($pdo, $userId, 20);
@@ -136,10 +137,11 @@ $siteThemes = siteThemeCatalog();
 
     <div class="cols">
         <section class="panel">
-            <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($savedTicketItems): ?><a href="<?= e(url('account/dashboard.php?vue=pronos')) ?>"><?= e(t('ui.see_all')) ?></a><?php endif; ?></div>
+            <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($openSimples || $openTickets): ?><a href="<?= e(url('account/dashboard.php?vue=pronos')) ?>"><?= e(t('ui.see_all')) ?></a><?php endif; ?></div>
             <div class="panel-body panel-body--flush">
-                <?php if ($savedTicketItems): ?>
-                    <?php renderOpenPronos($savedTicketItems, 6); ?>
+                <?php if ($openSimples || $openTickets): ?>
+                    <?php renderTicketCards(array_slice($openTickets, 0, 2)); ?>
+                    <?php if ($openSimples) { renderOpenPronos($openSimples, $openTickets ? 4 : 6); } ?>
                 <?php else: ?>
                     <p class="empty-msg"><?= e(t('ticket.none_pending')) ?><br><a class="btn btn-primary btn-sm" href="<?= e(url('index.php')) ?>"><?= e(t('ticket.bet_today')) ?></a></p>
                 <?php endif; ?>
@@ -166,10 +168,11 @@ $siteThemes = siteThemeCatalog();
 
     <?php elseif ($vue === 'pronos'): ?>
     <section class="panel">
-        <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($savedTicketItems): ?><span class="head-note"><?= e(t('espace.gain', ['n' => $savedTicketGain])) ?></span><?php endif; ?></div>
+        <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($openSimples || $openTickets): ?><span class="head-note"><?= e(t('espace.gain', ['n' => $savedTicketGain])) ?></span><?php endif; ?></div>
         <div class="panel-body panel-body--flush">
-            <?php if ($savedTicketItems): ?>
-                <?php renderOpenPronos($savedTicketItems); ?>
+            <?php if ($openSimples || $openTickets): ?>
+                <?php renderTicketCards($openTickets); ?>
+                <?php if ($openSimples) { renderOpenPronos($openSimples); } ?>
             <?php else: ?>
                 <p class="empty-msg"><?= e(t('ticket.none_pending')) ?><br><a class="btn btn-primary btn-sm" href="<?= e(url('index.php')) ?>"><?= e(t('ticket.bet_today')) ?></a></p>
             <?php endif; ?>
@@ -178,8 +181,8 @@ $siteThemes = siteThemeCatalog();
     <section class="panel">
         <div class="panel-head"><?= e(t('espace.done')) ?></div>
         <div class="panel-body panel-body--flush">
-            <?php if ($history): ?>
-                <?php renderPronoHistory($history); ?>
+            <?php if ($history || $doneTickets): ?>
+                <?php renderPronoHistory($history, $doneTickets); ?>
             <?php else: ?>
                 <p class="empty-msg"><?= e(t('espace.none_done')) ?></p>
             <?php endif; ?>
@@ -191,7 +194,7 @@ $siteThemes = siteThemeCatalog();
         <section class="panel look">
             <div class="panel-head"><?= e(t('espace.photo')) ?></div>
             <div class="panel-body look-body">
-                <div class="look-stage"><?php renderKitDollSvg(userKitJersey($user, shopOwnedIds($pdo, $userId)), userKitShorts($user), $user['avatar_url'] ?? null, (string) $user['pseudo'], userKitProp($user)); ?></div>
+                <div class="look-stage"><?php renderKitPlayer($user, userKitJersey($user, shopOwnedIds($pdo, $userId))); ?></div>
                 <?php renderKitButtonAndDialog($user); ?>
                 <form method="post" enctype="multipart/form-data">
                     <?= csrfField() ?>

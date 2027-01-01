@@ -271,6 +271,8 @@ function i18nJsCatalog(): array
 {
     $keys = [
         'js.draw',
+        'bet.cat_resultat', 'bet.cat_buts', 'bet.cat_points', 'bet.cat_mitemps', 'bet.cat_score', 'bet.cat_bonus', 'bet.placed', 'bet.placed_other',
+        'ticket.help_simple', 'ticket.help_combine', 'ticket.help_multiple', 'ticket.need_two', 'ticket.need_three', 'ticket.one_per_match', 'ticket.simple_only', 'ticket.need_ask', 'ticket.need_on', 'ticket.saved',
         'js.score_prefix',
         'js.score_custom_invalid',
         'js.fav_win',

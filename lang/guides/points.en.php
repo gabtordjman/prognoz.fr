@@ -11,27 +11,37 @@ return <<<'HTML'
     guide covers markets, streaks, seasons and what happens when a result is unavailable.
 </p>
 
-<h2>Markets and points earned</h2>
+<h2>Odds and points</h2>
 <p>
-    Each confirmed pick is settled after the match. Base awards are:
+    Every pick has <strong>odds</strong>, based on each team’s chances: the less likely the result, the
+    higher the odds. They are locked when you confirm.
 </p>
 <ul>
-    <li><strong>+{pts_1x2}&nbsp;pt</strong> — correct winner (1 / D / 2 depending on the sport).
-        This market can be multiplied by a <em>streak</em> or a temporary site <em>event</em>.</li>
-    <li><strong>+{pts_score}&nbsp;pts</strong> — exact score (football only). Bonus market.</li>
-    <li><strong>+{pts_fav_win}&nbsp;pts</strong> — “my team wins / loses” market (base {pts_fav_base},
-        multiplied on a hit). Up to one club plus {fav_max} national selections in My space.</li>
+    <li><strong>Single</strong>: each pick stands alone and pays its odds, rounded. Odds of 3.45 pay
+        3&nbsp;points.</li>
+    <li><strong>Accumulator</strong> (2 to 8 matches): every pick must be right. All odds are multiplied
+        together, then by the number of matches. Three picks at 2.00 give 2 × 2 × 2 × 3 = 24&nbsp;points.</li>
+    <li><strong>System</strong> (3 to 8 matches): you choose how many picks must be right, for example 2 out
+        of 3. The gain is the average of all possible combinations, losing ones counting as zero,
+        multiplied by the number of matches.</li>
+    <li><strong>My team</strong>: +{pts_fav_win}&nbsp;points, singles only. Up to one club plus {fav_max}
+        national selections in My space.</li>
 </ul>
 <p>
-    Important: <strong>no market removes points</strong> on a miss. Exact score and favourite
-    team are pure bonuses (you win or score 0). A wrong winner (1x2) also removes nothing — only the
-    streak resets. Profile total and season score never go below zero.
+    An accumulator or a system pays 100&nbsp;points at most and takes one pick per match. The same pick can
+    only be played once, in a slip or as a single. <strong>A miss never removes points.</strong>
+</p>
+
+<h2>Available bets</h2>
+<p>
+    Football: result, double chance, winning margin, win to nil, over or under goals, both teams score,
+    number of goals, odd or even total, exact score, and half-time in the major leagues. Basketball:
+    winner, winning margin, over or under points, odd or even total.
 </p>
 
 <h2>1x2 streak</h2>
 <p>
-    The streak counts consecutive correct winners. It multiplies only 1x2 gains (not score / scorer /
-    fav bonuses), with tiers:
+    The streak counts consecutive correct winners. It multiplies only 1x2 gains (singles only), with tiers:
 </p>
 <ul>
     <li>from 2 in a row: ×1.5</li>

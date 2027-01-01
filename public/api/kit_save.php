@@ -30,7 +30,13 @@ try {
     $jersey = (string) ($body['jersey'] ?? '');
     $shorts = (string) ($body['shorts'] ?? '');
     $prop = (string) ($body['prop'] ?? '');
-    saveUserKit($pdo, $userId, $jersey, $shorts, $prop);
+    $face = [];
+    foreach (['corps', 'teint', 'coiffe', 'cheveux'] as $k) {
+        if (isset($body[$k]) && is_string($body[$k])) {
+            $face[$k] = $body[$k];
+        }
+    }
+    saveUserKit($pdo, $userId, $jersey, $shorts, $prop, $face);
     clearCurrentUserCache();
 
     echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);

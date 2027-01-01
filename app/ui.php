@@ -71,9 +71,6 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
     }
     $mid1x2 = (int) $market1x2['id'];
     $choix1x2 = $predictions[$mid1x2]['reponse'] ?? null;
-    $pickChoices = $hasDraw
-        ? ['1' => '1', 'N' => 'N', '2' => '2']
-        : ['1' => $m['equipe_home'], '2' => $m['equipe_away']];
     $hasScoreMarket = $isSoccer && $marketScore;
     $hasButeurMarket = $isSoccer
         && $marketButeur
@@ -84,27 +81,11 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
         ? matchFavoriteTeamsInMatch($m, $userFavTeams)
         : [];
     $hasFavMarket = $favInMatch !== [];
-    $hasExtraMarkets = $hasScoreMarket || $hasButeurMarket || $hasFavMarket;
-    $extraHints = array_values(array_filter([
-        $hasFavMarket ? t('home.fav_team') : null,
-        $hasScoreMarket ? t('home.exact_score') : null,
-        $hasButeurMarket ? t('home.scorer') : null,
-    ]));
-    $extraPts = [];
-    if ($hasFavMarket) {
-        $extraPts[] = '+' . marketPoints('fav_team');
-    }
-    if ($hasButeurMarket) {
-        $extraPts[] = '+' . POINTS_BUTEUR;
-    }
-    if ($hasScoreMarket) {
-        $extraPts[] = '+' . POINTS_SCORE_EXACT;
-    }
-    // Pari bonus déjà validé : on l'affiche dans le bouton, sans déplier la ligne.
-    $chosenScore = $hasScoreMarket ? (string) ($predictions[(int) $marketScore['id']]['reponse'] ?? '') : '';
+    $bets = array_values(array_filter($m['markets'], static fn ($mk) => isset(betTypes()[$mk['type']])));
+    $nbExtra = count($bets) + (int) $hasScoreMarket + (int) $hasButeurMarket + (int) $hasFavMarket;
+    $cotes = array_column(betChoices('1x2', $m), 2, 0);
     $ts = (int) utcDatetimeTimestamp((string) $m['date_match']);
     $hour = (new DateTimeImmutable('@' . $ts))->setTimezone(appTimezone())->format('H:i');
-    $probCols = ['1' => 'prob_1', 'N' => 'prob_n', '2' => 'prob_2'];
     ?>
     <article class="match-card mrow<?= $ferme ? ' is-picks-closed' : '' ?>"
              data-match-cat="<?= e($cat) ?>" data-match-id="<?= (int) $m['id'] ?>">
@@ -118,20 +99,18 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
         <?php else: ?>
         <div class="pick-row mrow-picks<?= $hasDraw ? '' : ' mrow-picks--two' ?>" data-market="<?= $mid1x2 ?>">
             <?php foreach ($hasDraw ? ['1', 'N', '2'] : ['1', '2'] as $val):
-                $probVal = $m[$probCols[$val]] ?? null;
                 $who = $val === '1' ? $m['equipe_home'] : ($val === '2' ? $m['equipe_away'] : t('js.draw'));
             ?>
             <button type="button" class="pick-btn<?= $choix1x2 === $val ? ' selected' : '' ?>" data-pick="<?= e($val) ?>" title="<?= e($who) ?>" aria-label="<?= e($who) ?>">
                 <span class="pick-val"><?= e($val) ?></span>
-                <span class="pick-prob"><?= $probVal !== null ? (int) round((float) $probVal) . '&nbsp;%' : '' ?></span>
+                <span class="pick-prob"><?= e(coteText($cotes[$val])) ?></span>
             </button>
             <?php endforeach; ?>
         </div>
-        <?php if ($hasExtraMarkets): ?>
-        <button type="button" class="match-markets-toggle mrow-more" aria-expanded="false"
-                aria-controls="matchMarkets-<?= (int) $m['id'] ?>" title="<?= e(implode(' · ', $extraHints)) ?>">
-            <span><?= e($hasFavMarket ? t('ui.more') : t('ui.score')) ?></span>
-            <b><?= e($chosenScore !== '' ? $chosenScore : implode(' ', $extraPts)) ?></b>
+        <?php if ($nbExtra > 0): ?>
+        <button type="button" class="match-markets-toggle mrow-more" aria-expanded="false" aria-controls="matchMarkets-<?= (int) $m['id'] ?>">
+            <span><?= e(t('bet.more')) ?></span>
+            <b data-more-count="<?= $nbExtra ?>">+<?= $nbExtra ?></b>
             <i class="fa-solid fa-chevron-down match-markets-chevron" aria-hidden="true"></i>
         </button>
         <div class="match-markets-extra mrow-extra" id="matchMarkets-<?= (int) $m['id'] ?>" hidden>
@@ -163,7 +142,7 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
                     }
                 }
             ?>
-            <div class="market-block market-block-extra market-block-fav"
+            <div class="market-block market-block-extra market-block-fav" data-bet-cat="bonus"
                  data-fav-clash="<?= $favClash ? '1' : '0' ?>"
                  data-fav-home="<?= e((string) ($m['equipe_home'] ?? '')) ?>"
                  data-fav-away="<?= e((string) ($m['equipe_away'] ?? '')) ?>">
@@ -223,8 +202,8 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
                     $hasScorePick = true;
                 }
             ?>
-            <div class="market-block market-block-extra">
-                <div class="market-label"><?= e(t('home.exact_score')) ?> <span class="pts-tag pts-3">+3</span></div>
+            <div class="market-block market-block-extra" data-bet-cat="score">
+                <div class="market-label"><?= e(t('home.exact_score')) ?> <span class="score-cote" data-score-cote="<?= $midScore ?>"></span></div>
                 <div class="score-entry<?= $hasScorePick ? ' selected' : '' ?>"
                      data-market="<?= $midScore ?>"
                      data-max="<?= $scoreCustomMax ?>">
@@ -288,7 +267,7 @@ function renderMatchRow(array $m, string $cat, array $predictions, array $userFa
                 $midButeur = (int) $marketButeur['id'];
                 $choixButeur = $predictions[$midButeur]['reponse'] ?? null;
             ?>
-            <div class="market-block market-block-extra market-block-buteur">
+            <div class="market-block market-block-extra market-block-buteur" data-bet-cat="bonus">
                 <div class="market-label"><?= e(t('home.scorer')) ?> <span class="pts-tag pts-2">+2</span></div>
                 <div class="scorer-grid" data-market="<?= $midButeur ?>">
                     <?php foreach ($buteurOptions as $playerOpt):
@@ -372,6 +351,9 @@ function renderOpenPronos(array $items, int $max = 0): void
 {
     $by = [];
     foreach ($items as $i) {
+        if (!empty($i['ticket_id'])) {
+            continue;
+        }
         $k = $i['home'] . '|' . $i['away'] . '|' . $i['date'];
         $by[$k] = $by[$k] ?? ['i' => $i, 'p' => []];
         $by[$k]['p'][] = $i;
@@ -391,15 +373,53 @@ function renderOpenPronos(array $items, int $max = 0): void
     echo '</ul>';
 }
 
-/** Pronos déjà jugés, groupés par match. */
-function renderPronoHistory(array $history): void
+/** Un ticket combiné ou multiple : son titre, sa cote, puis chaque pari avec son état. */
+function renderTicketCard(array $tk): void
+{
+    $badge = ['gagne' => '+' . (int) $tk['points_gagnes'] . ' ' . t('common.pts'), 'perdu' => t('ticket.lost'), 'annule' => t('ticket.void')][$tk['statut']]
+        ?? t('ticket.up_to', ['n' => (int) $tk['points_max']]);
+    $icons = ['correct' => 'fa-check', 'incorrect' => 'fa-xmark', 'annule' => 'fa-ban', 'en_attente' => 'fa-clock'];
+    echo '<li class="tcard tcard--', e($tk['statut']), '"><div class="tcard-head"><strong>', e(ticketTitle($tk)), '</strong><span>', e(t('ticket.cote_total', ['n' => coteText((float) $tk['cote'])])), '</span><em>', e($badge), '</em></div><ul class="tcard-legs">';
+    foreach ($tk['legs'] as $l) {
+        $score = $l['statut'] === 'en_attente' ? formatMatchWhen((string) $l['date_match']) : formatMatchResultLine($l);
+        echo '<li class="tleg tleg--', e($l['statut']), '"><i class="fa-solid ', $icons[$l['statut']] ?? 'fa-clock', '" aria-hidden="true"></i><span class="tleg-m">', e($l['equipe_home']), ' – ', e($l['equipe_away']), ' <small>', e($score), '</small></span><span class="tleg-p"><span class="chip-k">', e(marketTypeLabel($l['market_type'])), '</span> <b>', e(pickText($l)), '</b> <small>', e(coteText((float) $l['cote'])), '</small></span></li>';
+    }
+    echo '</ul></li>';
+}
+
+function renderTicketCards(array $tickets): void
+{
+    if ($tickets) {
+        echo '<ul class="tcards">';
+        array_map('renderTicketCard', $tickets);
+        echo '</ul>';
+    }
+}
+
+/** Choix du joueur, sans répéter « Score » devant un score exact. */
+function pickText(array $row): string
+{
+    return ($row['market_type'] ?? '') === 'score_exact' ? (string) $row['reponse'] : formatPickLabel($row, (string) ($row['reponse'] ?? ''));
+}
+
+/** Pronos et tickets déjà jugés, du plus récent au plus ancien ; les paris simples d'un match restent groupés. */
+function renderPronoHistory(array $history, array $tickets = []): void
 {
     $by = [];
     foreach ($history as $h) {
         $by[$h['equipe_home'] . '|' . $h['equipe_away'] . '|' . ($h['date_match'] ?? $h['resolved_at'] ?? '')][] = $h;
     }
+    $rows = array_map(static fn ($g) => [(string) ($g[0]['resolved_at'] ?? ''), $g, null], array_values($by));
+    foreach ($tickets as $tk) {
+        $rows[] = [(string) $tk['resolved_at'], null, $tk];
+    }
+    usort($rows, static fn ($a, $b) => strcmp($b[0], $a[0]));
     echo '<ul class="plist" id="historyPanel">';
-    foreach ($by as $g) {
+    foreach ($rows as [, $g, $tk]) {
+        if ($tk !== null) {
+            renderTicketCard($tk);
+            continue;
+        }
         $h = $g[0];
         $fresh = false;
         foreach ($g as $x) {
@@ -409,7 +429,7 @@ function renderPronoHistory(array $history): void
         echo '<li class="pline history-item', $fresh ? ' is-result-flash' : '', '"><div class="pline-main"><span class="pline-match">', e($h['equipe_home']), ' – ', e($h['equipe_away']), ' <b class="pline-score">', e($pres['result']), '</b></span><span class="pline-meta">', !empty($h['resolved_at']) ? e(formatMatchWhen($h['resolved_at'])) : '', '</span></div><div class="pline-picks">';
         foreach ($g as $x) {
             $p = predictionHistoryPresentation($x);
-            echo '<span class="chip chip--', e($p['item_class']), '"><span class="chip-k">', e(marketTypeLabel($x['market_type'] ?? '')), '</span> <b>', e(preg_replace('/^Score (?=\d)/', '', formatPickLabel($x, (string) ($x['reponse'] ?? '')))), '</b> <em>', e($p['badge_label']), '</em></span>';
+            echo '<span class="chip chip--', e($p['item_class']), '"><span class="chip-k">', e(marketTypeLabel($x['market_type'] ?? '')), '</span> <b>', e(pickText($x)), '</b> <em>', e($p['badge_label']), '</em></span>';
         }
         echo '</div></li>';
     }

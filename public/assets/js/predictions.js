@@ -56,9 +56,77 @@
             }
             return reponse === 'L' ? i18n('js.fav_lose') : i18n('js.fav_win');
         }
+        var choice = findChoice(meta, reponse);
+        if (choice && meta.type !== '1x2') return choice[1];
         if (reponse === '1') return meta.home;
         if (reponse === '2') return meta.away;
         return i18n('js.draw');
+    }
+
+    /* ---------- Cotes : mêmes règles que app/paris.php, qui a le dernier mot ---------- */
+    var goals = window.PRONO_GOALS || {};
+    var TICKET_MAX = 100;
+    var MATCHS_MAX = 8;
+
+    function findChoice(meta, reponse) {
+        var list = (meta && meta.choices) || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i][0] === reponse) return list[i];
+        }
+        return null;
+    }
+
+    function poisson(mean, k) {
+        var p = Math.exp(-mean);
+        for (var i = 1; i <= k; i++) p *= mean / i;
+        return p;
+    }
+
+    function coteOf(meta, reponse) {
+        var c = findChoice(meta, reponse);
+        if (c) return c[2];
+        var g = goals[String(meta.match)];
+        var s = String(reponse || '').match(/^(\d+)-(\d+)$/);
+        if (meta.type !== 'score_exact' || !g || !s) return null;
+        var p = poisson(g[0], +s[1]) * poisson(g[1], +s[2]);
+        return Math.round(Math.max(1.05, Math.min(40, 1 / Math.max(0.001, p))) * 100) / 100;
+    }
+
+    function coteText(c) {
+        var s = c >= 1000 ? String(Math.round(c)) : c.toFixed(2);
+        return (window.PRONO_LANG || 'fr') === 'fr' ? s.replace('.', ',') : s;
+    }
+
+    function ticketPoints(cotes, need) {
+        var s = [1], k;
+        for (k = 1; k <= need; k++) s[k] = 0;
+        cotes.forEach(function (c) { for (k = need; k >= 1; k--) s[k] += s[k - 1] * c; });
+        var combos = 1;
+        for (k = 0; k < need; k++) combos = combos * (cotes.length - k) / (k + 1);
+        return Math.max(1, Math.min(TICKET_MAX, Math.round(s[need] / combos * cotes.length)));
+    }
+
+    /* ---------- Mode du ticket ---------- */
+    var mode = 'simple';
+    var need = 0;
+    try { mode = sessionStorage.getItem('prognoz_ticket_mode') || 'simple'; } catch (e) { /* ignore */ }
+    if (['simple', 'combine', 'multiple'].indexOf(mode) < 0) mode = 'simple';
+
+    /** Ce qui empêche de valider ce ticket dans ce mode, ou ''. */
+    function ticketProblem(ticket) {
+        if (mode === 'simple') return '';
+        var seen = {}, clash = false, alone = '';
+        ticket.forEach(function (i) {
+            i.clash = !!seen[i.match];
+            if (i.clash) clash = true;
+            seen[i.match] = true;
+            if (i.cote === null) { i.clash = true; alone = i.market_label; }
+        });
+        if (alone) return i18n('ticket.simple_only', { type: alone });
+        if (clash) return i18n('ticket.one_per_match');
+        if (mode === 'combine' && (ticket.length < 2 || ticket.length > MATCHS_MAX)) return i18n('ticket.need_two', { max: MATCHS_MAX });
+        if (mode === 'multiple' && (ticket.length < 3 || ticket.length > MATCHS_MAX)) return i18n('ticket.need_three', { max: MATCHS_MAX });
+        return '';
     }
 
     function buildTicketItem(marketId, reponse, isValidated) {
@@ -73,7 +141,9 @@
             market_type: meta.type,
             market_label: meta.label,
             pick_label: pickLabel(meta, reponse),
-            points: meta.points,
+            match: meta.match,
+            cote: coteOf(meta, reponse),
+            points: coteOf(meta, reponse) === null ? meta.points : Math.max(1, Math.round(coteOf(meta, reponse))),
             validated: !!isValidated
         };
     }
@@ -305,6 +375,31 @@
         });
     }
 
+    function renderModes(ticket, problem) {
+        var modes = document.getElementById('ticketModes');
+        var help = document.getElementById('ticketHelp');
+        var needEl = document.getElementById('ticketNeed');
+        if (!modes) return;
+        modes.hidden = ticket.length === 0;
+        modes.querySelectorAll('.tmode').forEach(function (b) {
+            b.classList.toggle('is-active', b.dataset.mode === mode);
+            b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
+        });
+        help.hidden = ticket.length === 0;
+        help.textContent = problem || i18n('ticket.help_' + mode);
+        help.classList.toggle('is-problem', !!problem);
+        var n = ticket.length;
+        needEl.hidden = mode !== 'multiple' || n < 3;
+        if (!needEl.hidden) {
+            if (need < 2 || need >= n) need = n - 1;
+            var h = '<span>' + esc(i18n('ticket.need_ask')) + '</span>';
+            for (var k = 2; k < n; k++) {
+                h += '<button type="button" class="tneed-b' + (k === need ? ' is-active' : '') + '" data-need="' + k + '" aria-pressed="' + (k === need) + '">' + k + '</button>';
+            }
+            needEl.innerHTML = h + '<span>' + esc(i18n('ticket.need_on', { n: n })) + '</span>';
+        }
+    }
+
     function renderTicket() {
         var ticket = draftTicket();
         var list = document.getElementById('ticketList');
@@ -315,33 +410,44 @@
         var validateBtn = document.getElementById('ticketValidate');
         if (!list) return;
 
+        var problem = ticketProblem(ticket);
+        renderModes(ticket, problem);
+
         list.innerHTML = '';
         ticket.forEach(function (item) {
             var li = document.createElement('li');
-            li.className = 'ticket-item ticket-item-draft';
+            li.className = 'ticket-item ticket-item-draft' + (item.clash ? ' is-clash' : '');
             li.dataset.marketId = item.market_id;
             li.innerHTML =
                 '<div class="ticket-item-top">' +
-                    '<span class="ticket-sport">' + esc(item.competition) + '</span>' +
-                    '<span class="ticket-pts">+' + item.points + ' pt</span>' +
+                    '<span class="ticket-match">' + esc(item.home) + ' – ' + esc(item.away) + '</span>' +
+                    '<span class="ticket-cote-i">' + (item.cote === null ? '' : coteText(item.cote)) + '</span>' +
                 '</div>' +
-                '<div class="ticket-match">' + esc(item.home) + ' - ' + esc(item.away) + '</div>' +
                 '<div class="ticket-pick">' +
                     '<span class="ticket-type">' + esc(item.market_label) + '</span> ' +
                     '<strong>' + esc(item.pick_label) + '</strong>' +
+                    (mode === 'simple' ? ' <span class="ticket-pts">+' + item.points + '</span>' : '') +
                 '</div>' +
                 '<button type="button" class="ticket-remove" data-market="' + item.market_id + '" title="' + esc(i18n('js.remove')) + '" aria-label="' + esc(i18n('js.remove_aria')) + '">&times;</button>';
             list.appendChild(li);
         });
 
         var n = ticket.length;
-        var g = ticketGain(ticket);
+        var cotes = ticket.map(function (i) { return i.cote || 1; });
+        var g = mode === 'simple' ? ticketGain(ticket) : (problem ? 0 : ticketPoints(cotes, mode === 'combine' ? n : need));
+        var coteRow = document.getElementById('ticketCoteRow');
+        if (coteRow) {
+            coteRow.hidden = mode !== 'combine' || !!problem;
+            document.getElementById('ticketCote').textContent = coteText(cotes.reduce(function (a, b) { return a * b; }, 1)) + ' × ' + n;
+        }
         if (countEl) countEl.textContent = n;
-        if (gainEl) gainEl.textContent = '+' + g + ' ' + (g > 1 ? i18n('js.pts') : i18n('js.pt'));
+        if (gainEl) gainEl.textContent = problem ? '–' : '+' + g + ' ' + (g > 1 ? i18n('js.pts') : i18n('js.pt'));
         if (empty) empty.hidden = n > 0;
         if (footer) footer.hidden = n === 0;
         if (validateBtn) {
             validateBtn.classList.toggle('is-hidden', n === 0);
+            validateBtn.classList.toggle('is-off', !!problem);
+            if (validateBtn.tagName === 'BUTTON') validateBtn.disabled = !!problem;
         }
         var summary = document.getElementById('ticketHeadSummary');
         if (summary) {
@@ -354,46 +460,85 @@
             }
         }
         list.hidden = n === 0;
+        updateMoreCounts();
         updateMobileTicketSpace();
     }
 
-    function openMatchExtraForMarket(marketId) {
-        var el = document.querySelector(
-            '.score-grid[data-market="' + marketId + '"], .scorer-grid[data-market="' + marketId + '"]'
-        );
-        if (!el) {
-            return;
-        }
-        var card = closestEl(el, '.match-card');
-        if (!card) {
-            return;
-        }
-        var btn = card.querySelector('.match-markets-toggle');
+    /* ---------- Écran « Plus de paris » d'un match, construit à l'ouverture ---------- */
+    var byMatch = {};
+    Object.keys(markets).forEach(function (k) {
+        (byMatch[markets[k].match] = byMatch[markets[k].match] || []).push(k);
+    });
+    var CATS = ['resultat', 'buts', 'points', 'mitemps', 'score', 'bonus'];
+
+    function buildBets(card) {
         var extra = card.querySelector('.match-markets-extra');
-        card.classList.add('is-markets-open');
-        if (btn) {
-            btn.setAttribute('aria-expanded', 'true');
+        if (!extra || extra.dataset.built) return;
+        extra.dataset.built = '1';
+        var panes = {};
+        function pane(cat) {
+            if (!panes[cat]) {
+                panes[cat] = document.createElement('div');
+                panes[cat].className = 'bets-pane';
+                panes[cat].dataset.cat = cat;
+            }
+            return panes[cat];
         }
-        if (extra) {
-            extra.hidden = false;
-        }
+        (byMatch[card.dataset.matchId] || []).forEach(function (k) {
+            var meta = markets[k];
+            if (!meta.cat) return;
+            var box = document.createElement('div');
+            box.className = 'bet';
+            box.innerHTML = '<div class="market-label">' + esc(meta.label) + '</div><div class="pick-row bet-row bet-row--' + meta.type + '" data-market="' + k + '">' +
+                meta.choices.map(function (c) {
+                    return '<button type="button" class="pick-btn bet-btn" data-pick="' + esc(c[0]) + '"><span class="pick-val">' + esc(c[1]) + '</span><span class="pick-prob">' + coteText(c[2]) + '</span></button>';
+                }).join('') + '</div>';
+            pane(meta.cat).appendChild(box);
+        });
+        extra.querySelectorAll('[data-bet-cat]').forEach(function (el) { pane(el.dataset.betCat).appendChild(el); });
+        var order = CATS.filter(function (c) { return panes[c]; });
+        var tabs = document.createElement('div');
+        tabs.className = 'bets-tabs';
+        tabs.setAttribute('role', 'group');
+        order.forEach(function (c, i) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'bets-tab' + (i === 0 ? ' is-active' : '');
+            b.dataset.cat = c;
+            b.textContent = i18n('bet.cat_' + c);
+            b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+            tabs.appendChild(b);
+        });
+        extra.textContent = '';
+        extra.appendChild(tabs);
+        order.forEach(function (c, i) { panes[c].hidden = i > 0; extra.appendChild(panes[c]); });
+        tabs.addEventListener('click', function (e) {
+            var b = closestEl(e.target, '.bets-tab');
+            if (!b) return;
+            tabs.querySelectorAll('.bets-tab').forEach(function (x) {
+                x.classList.toggle('is-active', x === b);
+                x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+            });
+            order.forEach(function (c) { panes[c].hidden = c !== b.dataset.cat; });
+        });
+        var picks = loadDraftPicks();
+        (byMatch[card.dataset.matchId] || []).forEach(function (k) {
+            if (isValidatedMarket(k)) updateMarketUI(parseInt(k, 10), validated[k], { locked: true });
+            else if (picks[k]) updateMarketUI(parseInt(k, 10), picks[k].reponse, { locked: false });
+        });
     }
 
-    function syncExtraMarketPanels() {
+    /** Nombre de paris, ou de paris joués, sur le bouton de chaque match. */
+    function updateMoreCounts() {
         var picks = loadDraftPicks();
-        Object.keys(picks).forEach(function (k) {
-            var meta = markets[String(k)];
-            if (!meta || meta.type === '1x2') {
-                return;
-            }
-            openMatchExtraForMarket(parseInt(k, 10));
-        });
-        Object.keys(validated).forEach(function (k) {
-            var meta = markets[String(k)];
-            if (!meta || meta.type === '1x2') {
-                return;
-            }
-            openMatchExtraForMarket(parseInt(k, 10));
+        document.querySelectorAll('.match-card .match-markets-toggle').forEach(function (btn) {
+            var b = btn.querySelector('[data-more-count]');
+            if (!b) return;
+            var n = (byMatch[closestEl(btn, '.match-card').dataset.matchId] || []).filter(function (k) {
+                return markets[k].type !== '1x2' && (isValidatedMarket(k) || picks[k]);
+            }).length;
+            btn.classList.toggle('has-picks', n > 0);
+            b.textContent = n > 0 ? i18n(n > 1 ? 'bet.placed_other' : 'bet.placed', { n: n }) : '+' + b.dataset.moreCount;
         });
     }
 
@@ -405,6 +550,7 @@
                 if (!card || !extra) {
                     return;
                 }
+                buildBets(card);
                 var open = !card.classList.contains('is-markets-open');
                 card.classList.toggle('is-markets-open', open);
                 btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -451,6 +597,8 @@
             }
             wrap.classList.toggle('selected', hasPick);
             wrap.classList.toggle('pick-locked', locked);
+            var tag = document.querySelector('[data-score-cote="' + marketId + '"]');
+            if (tag) tag.textContent = hasPick && markets[String(marketId)] ? coteText(coteOf(markets[String(marketId)], pick) || 0) : '';
             wrap.querySelectorAll('.score-step, .score-entry-input, .score-entry-clear').forEach(function (el) {
                 el.disabled = locked;
             });
@@ -597,10 +745,6 @@
                     }, 520);
                 }
             }
-            var meta = markets[String(marketId)];
-            if (meta && meta.type !== '1x2') {
-                openMatchExtraForMarket(marketId);
-            }
         }
         renderTicket();
     }
@@ -650,8 +794,8 @@
         var defaultLabel = i18n('js.validate');
         function restoreValidateBtn() {
             if (!validateBtn) return;
-            validateBtn.disabled = false;
             validateBtn.textContent = defaultLabel;
+            validateBtn.disabled = !!ticketProblem(draftTicket());
             validateBtn.classList.toggle('is-hidden', draftCount() === 0);
         }
 
@@ -672,7 +816,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify({ picks: list, csrf_token: window.PRONO_CSRF })
+            body: JSON.stringify({ picks: list, mode: mode, need: need, csrf_token: window.PRONO_CSRF })
         };
         if (ctrl) {
             fetchOpts.signal = ctrl.signal;
@@ -698,7 +842,7 @@
                 });
                 saveDraftPicks(remaining);
                 renderTicket();
-                var msg = data.saved > 1 ? i18n('js.saved_other', { n: data.saved }) : i18n('js.saved_one', { n: data.saved });
+                var msg = data.points_max ? i18n('ticket.saved', { n: data.points_max }) : data.saved > 1 ? i18n('js.saved_other', { n: data.saved }) : i18n('js.saved_one', { n: data.saved });
                 showFlash(msg, true);
             });
         })
@@ -717,27 +861,38 @@
         });
     }
 
-    document.querySelectorAll('.pick-row[data-market]').forEach(function (row) {
-        var marketId = parseInt(row.dataset.market, 10);
-        row.querySelectorAll('.pick-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                if (isValidatedMarket(marketId)) {
-                    showFlash(i18n('js.already_validated'), false);
-                    return;
-                }
-                var pick = btn.dataset.pick || '';
-                if (btn.dataset.favOutcome && !pick) {
-                    showFlash(i18n('js.fav_support_required'), false);
-                    return;
-                }
-                if (btn.classList.contains('selected')) {
-                    handlePick(marketId, pick, true);
-                } else {
-                    handlePick(marketId, pick, false);
-                }
-            });
-        });
+    document.addEventListener('click', function (e) {
+        var btn = closestEl(e.target, '.pick-row[data-market] .pick-btn');
+        if (!btn || btn.disabled) return;
+        var marketId = parseInt(closestEl(btn, '.pick-row').dataset.market, 10);
+        if (isValidatedMarket(marketId)) {
+            showFlash(i18n('js.already_validated'), false);
+            return;
+        }
+        var pick = btn.dataset.pick || '';
+        if (btn.dataset.favOutcome && !pick) {
+            showFlash(i18n('js.fav_support_required'), false);
+            return;
+        }
+        handlePick(marketId, pick, btn.classList.contains('selected'));
     });
+
+    var modesEl = document.getElementById('ticketModes');
+    if (modesEl) {
+        modesEl.addEventListener('click', function (e) {
+            var b = closestEl(e.target, '.tmode');
+            if (!b) return;
+            mode = b.dataset.mode;
+            try { sessionStorage.setItem('prognoz_ticket_mode', mode); } catch (err) { /* ignore */ }
+            renderTicket();
+        });
+        document.getElementById('ticketNeed').addEventListener('click', function (e) {
+            var b = closestEl(e.target, '.tneed-b');
+            if (!b) return;
+            need = parseInt(b.dataset.need, 10);
+            renderTicket();
+        });
+    }
 
     document.querySelectorAll('.score-entry[data-market]').forEach(function (wrap) {
         var marketId = parseInt(wrap.dataset.market, 10);
@@ -907,5 +1062,4 @@
     initMatchMarketToggles();
     initFavSupportPickers();
     restoreUI();
-    syncExtraMarketPanels();
 })();

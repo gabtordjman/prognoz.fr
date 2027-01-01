@@ -107,7 +107,8 @@ function fetchHomeHighlights(PDO $pdo, ?int $limit = null): array
                 FROM users u
                 LEFT JOIN (
                     SELECT user_id, SUM(points_gagnes) AS pts_24h
-                    FROM predictions
+                    FROM (SELECT user_id, points_gagnes, resolved_at, statut FROM predictions
+                          UNION ALL SELECT user_id, points_gagnes, resolved_at, 'correct' FROM tickets WHERE statut = 'gagne') gains
                     WHERE statut = 'correct'
                       AND points_gagnes > 0
                       AND resolved_at IS NOT NULL

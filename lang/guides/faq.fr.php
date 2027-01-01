@@ -40,8 +40,8 @@ return <<<'HTML'
 </p>
 <h3>Les marchés sont-ils liés entre eux&nbsp;?</h3>
 <p>
-    Non. Sur un même match, un vainqueur correct et un score exact raté (ou l’inverse) sont
-    traités séparément. Voir le guide <a href="{points_url}">Points</a>.
+    En simple, non&nbsp;: chaque pari est jugé à part. Dans un combiné, tous doivent être bons. Dans un
+    multiple, tu choisis combien. Voir le guide <a href="{points_url}">Points</a>.
 </p>
 <h3>Que signifient 1, N et 2&nbsp;?</h3>
 <p>
@@ -53,8 +53,7 @@ return <<<'HTML'
 <h2>Points, séries et saisons</h2>
 <h3>Je me suis trompé&nbsp;: vais-je perdre des points&nbsp;?</h3>
 <p>
-    Non sur le solde. Les marchés bonus (score exact, buteur, équipe préférée) rapportent des points
-    ou 0. Un 1x2 raté remet seulement la série à zéro. Aucun total ne passe sous 0.
+    Non. Un pari raté ne retire jamais de points. Un vainqueur raté, joué en simple, remet seulement la série à zéro. Aucun total ne passe sous 0.
 </p>
 <h3>À quoi sert la saison&nbsp;?</h3>
 <p>

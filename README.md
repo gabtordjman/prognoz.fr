@@ -6,7 +6,7 @@ Gratuit, sans argent réel : on joue pour les points et le classement.
 |         |                                      |
 | ------- | ------------------------------------ |
 | Site    | [prognoz.fr](https://www.prognoz.fr) |
-| Version | **1.6.0**                            |
+| Version | **1.7.0**                            |
 
 Le serveur web ne doit servir que le dossier **`public/`**. Le reste (`app/`, `.env`, etc.) reste hors web.
 

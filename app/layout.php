@@ -422,10 +422,10 @@ function layoutPointsHelp(): void
             </div>
             <h3 class="points-help-subtitle"><?= e(t('points.subtitle_how')) ?></h3>
             <ul class="points-help-list points-help-list-compact">
-                <li><strong>+<?= (int) POINTS_1X2 ?> <?= e(t('common.pt')) ?></strong> — <?= e(t('points.earn_1x2')) ?></li>
-                <li><strong>+<?= (int) POINTS_SCORE_EXACT ?> <?= e(t('common.pts')) ?></strong> — <?= e(t('points.earn_score_win')) ?></li>
-                <li><strong>+<?= (int) (POINTS_FAV_TEAM * FAV_TEAM_WIN_MULTIPLIER) ?> <?= e(t('common.pts')) ?></strong> — <?= e(t('points.earn_fav_win')) ?></li>
-                <li><strong>+<?= (int) POINTS_BUTEUR ?> <?= e(t('common.pts')) ?></strong> — <?= e(t('points.earn_buteur_win')) ?></li>
+                <li><strong><?= e(t('ticket.mode_simple')) ?></strong> : <?= e(t('points.how_simple')) ?></li>
+                <li><strong><?= e(t('ticket.mode_combine')) ?></strong> : <?= e(t('points.how_combine')) ?></li>
+                <li><strong><?= e(t('ticket.mode_multiple')) ?></strong> : <?= e(t('points.how_multiple')) ?></li>
+                <li><strong><?= e(t('market.fav_team')) ?></strong> : <?= e(t('points.how_fav', ['n' => (int) (POINTS_FAV_TEAM * FAV_TEAM_WIN_MULTIPLIER)])) ?></li>
             </ul>
             <h3 class="points-help-subtitle"><?= e(t('points.subtitle_penalties')) ?></h3>
             <?php
@@ -512,6 +512,13 @@ function renderTicketPanel(?array $user, array $ticketItems): void
         </div>
         <div class="ticket-mobile-body" id="ticketMobileBody">
         <div class="ticket-body">
+            <div class="tmodes" id="ticketModes" role="group" hidden>
+                <?php foreach (['simple', 'combine', 'multiple'] as $mode): ?>
+                <button type="button" class="tmode" data-mode="<?= $mode ?>" aria-pressed="false"><?= e(t('ticket.mode_' . $mode)) ?></button>
+                <?php endforeach; ?>
+            </div>
+            <p class="tmode-help" id="ticketHelp" hidden></p>
+            <div class="tneed" id="ticketNeed" hidden></div>
             <p class="ticket-empty" id="ticketEmpty">
                 <?php if ($user): ?>
                     <?= e(t('ticket.empty_user')) ?><br>
@@ -525,6 +532,10 @@ function renderTicketPanel(?array $user, array $ticketItems): void
             <span class="ticket-stamp" id="ticketStamp" aria-hidden="true"><?= e(t('ticket.stamped')) ?></span>
             <div class="ticket-footer" id="ticketFooter" hidden>
                 <div class="ticket-slip-tear" aria-hidden="true"></div>
+                <div class="ticket-gain ticket-cote" id="ticketCoteRow" hidden>
+                    <span><?= e(t('ticket.cote')) ?></span>
+                    <strong id="ticketCote"></strong>
+                </div>
                 <div class="ticket-gain">
                     <span><?= e(t('ticket.max_gain')) ?></span>
                     <strong id="ticketGain">+0 <?= e(t('common.pt')) ?></strong>

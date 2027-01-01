@@ -155,7 +155,7 @@ $previewPseudo = userDisplayName($user);
                     <?php if ($kitItem && ($kitImg = shopItemImageUrl($kitItem))): ?>
                         <img src="<?= e($kitImg) ?>" alt="" class="shop-look-kit-tex">
                     <?php else: ?>
-                        <span class="shop-look-kit-plain" style="background: <?= e(KIT_PLAIN_JERSEY_FILL) ?>;"></span>
+                        <span class="kit-thumb" style="<?= kitThumbStyle(userKitJersey($user, $ownedIds) ?? '') ?>"></span>
                     <?php endif; ?>
                 </div>
                 <strong class="shop-look-v"><?= e($kitItem ? shopItemName($kitItem) : t('shop.classic_kit')) ?></strong>

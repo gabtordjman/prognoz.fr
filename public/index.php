@@ -2,6 +2,7 @@
 require __DIR__ . '/../app/bootstrap.php';
 
 $pdo  = getPDO();
+ensureBetSchema($pdo);
 $user = currentUser($pdo);
 ensureMatchProbColumns($pdo);
 maintainMatchLifecycle($pdo, true);
@@ -86,24 +87,27 @@ foreach ($matchsByCategoryDisplay as $catMatchs) {
 $hasHomeContent = $totalAffichés > 0 || $liveCount > 0;
 
 $marketsMeta = [];
+$goalsMeta = [];
 foreach ($matchs as $m) {
     foreach ($m['markets'] as $mk) {
-        $mType = (string) ($mk['type'] ?? '');
-        $marketsMeta[(int) $mk['id']] = [
-            'competition' => $m['competition'],
+        $type = (string) ($mk['type'] ?? '');
+        $meta = [
+            'match'       => (int) $m['id'],
+            'competition' => competitionLabel((string) $m['competition']),
             'home'        => $m['equipe_home'],
             'away'        => $m['equipe_away'],
-            'type'        => $mType,
-            'label'       => marketTypeLabel($mType),
-            'points'      => $mType === 'fav_team'
-                ? marketPoints('fav_team')
-                : (int) $mk['points_si_correct'],
-            'probs'       => [
-                '1' => $m['prob_1'] !== null ? (float) $m['prob_1'] : null,
-                'N' => $m['prob_n'] !== null ? (float) $m['prob_n'] : null,
-                '2' => $m['prob_2'] !== null ? (float) $m['prob_2'] : null,
-            ],
+            'type'        => $type,
+            'label'       => marketTypeLabel($type),
+            'points'      => $type === 'fav_team' ? marketPoints('fav_team') : (int) $mk['points_si_correct'],
         ];
+        if ($type === '1x2' || isset(betTypes()[$type])) {
+            $meta['choices'] = betChoices($type, $m);
+            $cat = betTypes()[$type] ?? '';
+            $meta['cat'] = $cat === 'buts' && !isSoccerSport($m['sport']) ? 'points' : $cat;
+        } elseif ($type === 'score_exact') {
+            $goalsMeta[(int) $m['id']] = array_map(static fn ($x) => round($x, 4), betExpectedGoals(betBaseProbs($m)));
+        }
+        $marketsMeta[(int) $mk['id']] = $meta;
     }
 }
 
@@ -291,6 +295,7 @@ releaseSession();
     window.PRONO_LOGIN_URL = <?= json_encode(url('auth/login.php?redirect=index.php')) ?>;
     window.PRONO_REGISTER_URL = <?= json_encode(url('auth/register.php?redirect=index.php')) ?>;
     window.PRONO_API = <?= json_encode(url('api/')) ?>;
+    window.PRONO_GOALS = <?= json_encode($goalsMeta ?: new stdClass()) ?>;
     window.PRONO_MARKETS = <?= json_encode($marketsMeta, JSON_UNESCAPED_UNICODE) ?>;
     window.PRONO_VALIDATED = <?= json_encode($validatedPicksJs, JSON_UNESCAPED_UNICODE) ?>;
     window.PRONO_I18N = Object.assign({}, window.PRONO_I18N || {}, {

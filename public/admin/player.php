@@ -14,6 +14,7 @@ if (!$dossier) {
 $user = $dossier['user'];
 $stats = $dossier['pred_stats'];
 $history = getUserPredictionHistory($pdo, $userId, 50);
+$tickets = array_merge(getUserTickets($pdo, $userId, true), getUserTickets($pdo, $userId, false));
 $pending = adminQueryUserPendingPredictions($pdo, $userId, 50);
 $thumb = avatarPublicUrl($user['avatar_url'] ?? null);
 
@@ -108,6 +109,30 @@ adminLayoutStart('Dossier · ' . (string) $user['pseudo'], 'predictions');
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($tickets): ?>
+<div class="ops-panel">
+    <div class="ops-panel-head">Tickets combinés et multiples (<?= count($tickets) ?>)</div>
+    <div class="ops-panel-body">
+        <div class="ops-table-wrap">
+            <table class="ops-table">
+                <thead><tr><th>Ticket</th><th>Paris</th><th>Cote</th><th>État</th><th>Pts</th></tr></thead>
+                <tbody>
+                    <?php foreach ($tickets as $tk): ?>
+                    <tr>
+                        <td><?= e(ticketTitle($tk)) ?><div class="ops-muted"><?= e(adminFmtWhen($tk['created_at'])) ?></div></td>
+                        <td><?php foreach ($tk['legs'] as $l): ?><div><?= e($l['equipe_home'] . ' – ' . $l['equipe_away']) ?> : <strong><?= e(pickText($l)) ?></strong></div><?php endforeach; ?></td>
+                        <td><?= e(coteText((float) $tk['cote'])) ?></td>
+                        <td><span class="ops-badge <?= ['gagne' => 'ops-badge--ok', 'perdu' => 'ops-badge--off'][$tk['statut']] ?? 'ops-badge--warn' ?>"><?= e(['gagne' => 'gagné', 'perdu' => 'perdu', 'annule' => 'annulé'][$tk['statut']] ?? 'en cours') ?></span></td>
+                        <td><?= $tk['statut'] === 'en_attente' ? 'max ' . (int) $tk['points_max'] : (int) $tk['points_gagnes'] ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="ops-panel">
     <div class="ops-panel-head">Historique (<?= count($history) ?>)</div>

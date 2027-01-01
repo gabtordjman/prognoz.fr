@@ -57,6 +57,7 @@ $activeSeason = getActiveSeason($pdo);
 $seasonPoints = $activeSeason ? getUserGeneralSeasonPoints($pdo, $profileId, (int) $activeSeason['id']) : 0;
 $stats = getUserPredictionStats($pdo, $profileId);
 $history = getUserPredictionHistory($pdo, $profileId, 12);
+$doneTickets = getUserTickets($pdo, $profileId, false, 6);
 $friendCount = countAcceptedFriends($pdo, $profileId);
 $seasonRewards = fetchUserSeasonRewards($pdo, $profileId, 5, $viewerId);
 $milestoneBadges = userMilestoneBadges((int) $profile['points_totaux']);
@@ -126,7 +127,7 @@ shopOverridePageBackground(shopEquippedBg($profile));
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
-                    <div class="look-stage"><?php renderKitDollSvg(userKitJersey($profile, shopOwnedIds($pdo, $profileId)), userKitShorts($profile), $profile['avatar_url'] ?? null, (string) $profile['pseudo'], userKitProp($profile)); ?></div>
+                    <div class="look-stage"><?php renderKitPlayer($profile, userKitJersey($profile, shopOwnedIds($pdo, $profileId))); ?></div>
                 </div>
             </section>
         </aside>
@@ -146,7 +147,7 @@ shopOverridePageBackground(shopEquippedBg($profile));
             <section class="panel">
                 <div class="panel-head"><?= e(t('profile.results')) ?></div>
                 <div class="panel-body panel-body--flush">
-                    <?php if ($history): ?><?php renderPronoHistory($history); ?><?php else: ?><p class="empty-msg"><?= e(t('profile.no_resolved')) ?></p><?php endif; ?>
+                    <?php if ($history || $doneTickets): ?><?php renderPronoHistory($history, $doneTickets); ?><?php else: ?><p class="empty-msg"><?= e(t('profile.no_resolved')) ?></p><?php endif; ?>
                 </div>
             </section>
         </div>
