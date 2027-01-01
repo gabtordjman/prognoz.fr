@@ -1,0 +1,70 @@
+PROGNOZ, LES PRONOSTICS : remise en ligne sur prognoz.fr
+========================================================
+
+Avant de commencer
+------------------
+1. Crée un compte gratuit sur https://www.football-data.org/client/register
+   La clé arrive par e-mail. C'est elle qui rapporte les résultats de foot.
+2. Retrouve ta clé The Odds API. Une seule suffit.
+3. Pour les mots de passe oubliés : le serveur SMTP de la boîte admin@prognoz.fr et son mot de passe.
+   Tu peux le faire plus tard.
+
+Ne colle ces clés que dans le script, jamais dans une discussion.
+
+
+Installer
+---------
+Envoie le zip sur le serveur (depuis ton PC) :
+
+    scp prognoz-pronostics.zip TON_COMPTE@TON_SERVEUR:
+
+Puis, sur le serveur :
+
+    sudo apt install -y unzip
+    unzip prognoz-pronostics.zip
+    cd prognoz-pronostics
+    sudo bash installer.sh
+
+Le script pose ses questions, puis il :
+  - sauvegarde le site actuel et les réglages d'Apache dans /var/backups/prognoz-pronos ;
+  - installe les pronostics dans un dossier neuf, /var/www/prognoz-pronos ;
+  - crée une base vide, prognoz_pronos ;
+  - va chercher les premiers matchs ;
+  - donne prognoz.fr au nouveau site, puis ouvre quatre pages et le casino pour vérifier.
+Si une vérification échoue, il remet tout seul le site actuel.
+
+Il propose ensuite d'arrêter les tâches de l'ancien site, comme le bulletin Telegram.
+À la fin, il affiche l'adresse secrète de la page d'administration : garde-la.
+
+Le casino est dans /var/www/prognoz/public/casino. Le script n'y écrit jamais.
+N'efface donc pas /var/www/prognoz à la main.
+
+
+Tester
+------
+  - Ouvre https://prognoz.fr, crée ton compte, valide un prono.
+  - Essaie « mot de passe oublié ».
+  - Ouvre https://casino.prognoz.fr.
+  - Le lendemain d'un match, regarde si tes points sont tombés.
+Si tu vois encore l'ancien site, vide le cache de Cloudflare (Caching, Purge Everything).
+
+
+Effacer l'ancien site, quand tu es sûr de toi
+---------------------------------------------
+    sudo bash installer.sh --effacer-ancien
+
+Il garde le casino et une archive. L'ancienne base de données, s'il y en a une, n'est pas touchée.
+
+
+Revenir en arrière
+------------------
+    sudo bash installer.sh --retour
+
+
+En cas de souci
+---------------
+  Dernier passage automatique   sudo journalctl -u prognoz-pronos -n 20
+  Le lancer tout de suite       sudo systemctl start prognoz-pronos
+  Changer une clé               sudo nano /var/www/prognoz-pronos/.env
+  Erreurs du site               sudo tail -n 30 /var/log/apache2/error.log
+La page d'administration dit aussi si le passage tourne et combien de crédits il reste.
