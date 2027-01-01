@@ -130,6 +130,8 @@ return <<<'HTML'
     <li><strong>The Odds API</strong> — le serveur interroge cette API pour les matchs et cotes.
         <strong>Aucune donnée de votre compte n’est transmise</strong> à ce tiers.
         Site&nbsp;: <a href="{odds_url}" rel="noopener noreferrer">the-odds-api.com</a>.</li>
+    <li><strong>football-data.org</strong> — le serveur y lit les résultats des grands championnats de foot.
+        <strong>Aucune donnée de votre compte n’est transmise</strong>.</li>
     <li><strong>Services de push du navigateur / système</strong> (infrastructure Web Push de
         Google, Mozilla ou Apple, selon votre navigateur) — uniquement si vous activez les
         notifications&nbsp;; données techniques d’abonnement.</li>

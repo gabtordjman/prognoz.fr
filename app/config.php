@@ -8,19 +8,19 @@ if (!defined('APP_BOOT')) {
 }
 
 define('APP_NAME', 'Prognoz');
-define('APP_VERSION', '1.4.2');
+define('APP_VERSION', '1.5.0');
 define('APP_BETA', envBool('APP_BETA', false));
 define('APP_MAINTENANCE', envBool('APP_MAINTENANCE', false));
 define('APP_CONTACT_EMAIL', env('APP_CONTACT_EMAIL', 'contact@example.com'));
 /** Âge minimum déclaré à l’inscription (chat / communautés ; pas de consentement parental). */
-define('APP_MIN_AGE', 16);
+define('APP_MIN_AGE', 18); // le site renvoie vers le casino
 /** Publicité Google AdSense — vide = désactivé. Scripts chargés seulement après consentement. */
 define('ADSENSE_CLIENT', trim(env('ADSENSE_CLIENT', 'ca-pub-7134608349713810')));
 /** Boîte admin pour alertes résultats indisponibles / rapports. */
 define('ADMIN_NOTIFY_EMAIL', env('ADMIN_NOTIFY_EMAIL', 'admin@prognoz.fr'));
 define('APP_OG_DESCRIPTION', env(
     'APP_OG_DESCRIPTION',
-    'Pariez entre amis sur le foot, le basket et le tennis. Cumulez des points, créez des communautés privées et défiez vos potes — sans bookmaker, 100 % gratuit.'
+    'Pariez entre amis sur le foot et le basket. Cumulez des points, créez des communautés privées et défiez vos potes — sans bookmaker, 100 % gratuit.'
 ));
 
 define('DB_HOST', env('DB_HOST', 'localhost'));
@@ -98,7 +98,41 @@ define('MATCH_ORPHAN_RETENTION_DAYS', 21);
 define('BUTEUR_OPTIONS_RETENTION_DAYS', 7);
 
 define('ODDS_API_KEY', env('ODDS_API_KEY', ''));
-define('ODDS_API_BASE', 'https://api.the-odds-api.com');
+define('ODDS_API_BASE', rtrim((string) env('ODDS_API_BASE', 'https://api.the-odds-api.com'), '/'));
+
+// football-data.org : résultats des grands championnats, gratuits et sans quota mensuel
+define('FOOTBALL_DATA_KEY', trim((string) env('FOOTBALL_DATA_KEY', '')));
+define('FOOTBALL_DATA_BASE', rtrim((string) env('FOOTBALL_DATA_BASE', 'https://api.football-data.org'), '/'));
+define('FOOTBALL_DATA_WAIT_DAYS', 8); // les scores y restent disponibles : on peut rattraper une semaine de panne
+define('FOOTBALL_DATA_COMPETITIONS', [
+    'soccer_france_ligue_one'          => 'FL1',
+    'soccer_epl'                       => 'PL',
+    'soccer_spain_la_liga'             => 'PD',
+    'soccer_germany_bundesliga'        => 'BL1',
+    'soccer_italy_serie_a'             => 'SA',
+    'soccer_uefa_champs_league'        => 'CL',
+    'soccer_netherlands_eredivisie'    => 'DED',
+    'soccer_portugal_primeira_liga'    => 'PPL',
+    'soccer_efl_champ'                 => 'ELC',
+    'soccer_brazil_campeonato'         => 'BSA',
+    'soccer_fifa_world_cup'            => 'WC',
+    'soccer_uefa_european_championship' => 'EC',
+]);
+
+// Compétitions dont The Odds API publie les scores (the-odds-api.com/sports-odds-data/sports-apis.html, janvier 2027).
+// Les autres ne sont pas importées : il faudrait saisir leurs résultats à la main.
+define('SOCCER_WITHOUT_RESULTS', ['soccer_africa_cup_of_nations', 'soccer_concacaf_gold_cup', 'soccer_fifa_world_cup_winner']);
+define('BASKETBALL_WITH_RESULTS', ['basketball_nba', 'basketball_nba_preseason', 'basketball_nba_summer_league', 'basketball_euroleague',
+    'basketball_wnba', 'basketball_ncaab', 'basketball_wncaab', 'basketball_nbl']);
+define('TENNIS_WITH_RESULTS', ['tennis_atp_canadian_open', 'tennis_atp_china_open', 'tennis_atp_cincinnati_open', 'tennis_atp_japan_open',
+    'tennis_atp_shanghai_masters', 'tennis_atp_swiss_indoors', 'tennis_atp_us_open', 'tennis_atp_vienna_open', 'tennis_atp_washington_open',
+    'tennis_wta_canadian_open', 'tennis_wta_china_open', 'tennis_wta_cincinnati_open', 'tennis_wta_guadalajara_open', 'tennis_wta_monterrey_open',
+    'tennis_wta_ningbo_open', 'tennis_wta_pan_pacific_open', 'tennis_wta_singapore_open', 'tennis_wta_us_open', 'tennis_wta_washington_open', 'tennis_wta_wuhan_open']);
+// Si The Odds API en ajoute : SPORTS_RESULTS_EXTRA=tennis_atp_wimbledon,... dans .env
+define('SPORTS_RESULTS_EXTRA', array_values(array_filter(array_map('trim', explode(',', (string) env('SPORTS_RESULTS_EXTRA', ''))))));
+
+// L'autre univers : le casino en crédits fictifs, comptes et crédits séparés
+define('CASINO_URL', rtrim((string) env('CASINO_URL', 'https://casino.prognoz.fr'), '/'));
 define('ODDS_SPORT_GROUPS', ['Tennis', 'Basketball', 'Soccer']);
 
 /** API-Football (api-sports) — scores live foot uniquement (affichage, pas de scoring points). */
@@ -250,7 +284,7 @@ define('ODDS_SCORER_SPORTS', [
 ]);
 
 // Synchro API : intervalle minimum entre deux sync (secondes)
-define('SYNC_INTERVAL_SECONDS', 3600);
+define('SYNC_INTERVAL_SECONDS', 10800);
 define('CACHE_REFRESH_INTERVAL_SECONDS', 300); // rotation matchs depuis cache : 5 min, 0 crédit API
 // /scores avec daysFrom = 2 crédits / ligue. Budget mensuel gratuit Odds API = 500.
 // Priorité absolue : BDD + cache fichier. L'API n'est qu'un appoint rare.

@@ -33,23 +33,8 @@ if ($cronLight) {
     if (!$authorizedByCron) {
         syncForbiddenResponse('cron_key');
     }
-    @set_time_limit(120);
-    // Cron léger = scores (budget) + cache local. JAMAIS de cotes ici :
-    // les cotes sont un luxe (admin / mode=odds), pas un besoin toutes les heures.
-    $lifecycle = maintainMatchLifecycle($pdo, false);
-    $reminders = maybeSendDailyMatchReminders($pdo);
-    $favNotifs = maybeNotifyFavoriteTeamMatches($pdo);
-    echo json_encode([
-        'ok'              => true,
-        'mode'            => 'cron',
-        'cache_refreshed' => $lifecycle['cache'],
-        'scores_synced'   => $lifecycle['scores'],
-        'live_football'   => $lifecycle['live_football'],
-        'closed'          => $lifecycle['closed'],
-        'reminders'       => $reminders,
-        'fav_team'        => $favNotifs,
-        'quota_remaining' => oddsQuotaRemaining(),
-    ]);
+    @set_time_limit(300);
+    echo json_encode(passageAutomatique($pdo), JSON_UNESCAPED_UNICODE);
     exit;
 }
 

@@ -204,6 +204,9 @@ releaseSession();
                     <?php foreach (sportCategories() as $cat):
                         $ui = sportCategoryUi($cat);
                         $count = count($matchsByCategoryDisplay[$cat]);
+                        if ($count === 0) {
+                            continue;
+                        }
                     ?>
                     <button type="button" class="sport-cat-btn" data-cat="<?= e($cat) ?>">
                         <?php renderSportIcon($ui['icon']); ?> <?= e($ui['label']) ?>
@@ -298,6 +301,9 @@ releaseSession();
                 <?php foreach (sportCategories() as $cat):
                     $ui = sportCategoryUi($cat);
                     $catMatchs = $matchsByCategoryDisplay[$cat];
+                    if (empty($catMatchs)) {
+                        continue;
+                    }
                 ?>
                 <section class="sport-section" data-cat-section="<?= e($cat) ?>">
                     <header class="sport-section-head">

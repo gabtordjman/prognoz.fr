@@ -18,6 +18,7 @@ require_once $root . '/app/seasons.php';
 require_once $root . '/app/odds_api.php';
 require_once $root . '/app/scoring.php';
 require_once $root . '/app/matches.php';
+require_once $root . '/app/results.php';
 
 $refresh = in_array('--refresh', $argv ?? [], true);
 

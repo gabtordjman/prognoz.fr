@@ -34,11 +34,32 @@ function maintainSeasons(PDO $pdo): ?array
     ensureSeasonSchema($pdo);
 
     $now  = seasonClockNow();
-    $stmt = $pdo->prepare(
+    $expired = $pdo->prepare(
         'SELECT id FROM seasons WHERE cloturee = 0 AND fin <= ? ORDER BY fin ASC'
     );
-    $stmt->execute([$now]);
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $seasonId) {
+    $expired->execute([$now]);
+    $ids = $expired->fetchAll(PDO::FETCH_COLUMN);
+    $active = getActiveSeason($pdo);
+    if (!$ids && $active) {
+        return $active;
+    }
+
+    // Plusieurs pages peuvent arriver ici à la même seconde : une seule change de saison, les autres l'attendent.
+    $pdo->query("SELECT GET_LOCK('prognoz_saison', 10)")->fetchColumn();
+    try {
+        return switchSeason($pdo, $now);
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('prognoz_saison')")->fetchColumn();
+    }
+}
+
+function switchSeason(PDO $pdo, string $now): ?array
+{
+    $expired = $pdo->prepare(
+        'SELECT id FROM seasons WHERE cloturee = 0 AND fin <= ? ORDER BY fin ASC'
+    );
+    $expired->execute([$now]);
+    foreach ($expired->fetchAll(PDO::FETCH_COLUMN) as $seasonId) {
         closeSeason($pdo, (int) $seasonId);
     }
 

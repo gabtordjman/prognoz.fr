@@ -252,6 +252,9 @@ function layoutTopbar(?array $user, string $active = ''): void
                         <?php else: ?>
                             <a href="<?= e(url('legal/comment-ca-marche.php')) ?>" class="nav-link"><?= e(t('nav.howto')) ?></a>
                         <?php endif; ?>
+                        <?php if (CASINO_URL !== ''): ?>
+                            <a href="<?= e(CASINO_URL) ?>/" class="nav-link nav-link-casino" title="<?= e(t('nav.casino_title')) ?>"><?= e(t('nav.casino')) ?> <small>18+</small></a>
+                        <?php endif; ?>
                     </nav>
                 </div>
             </div>

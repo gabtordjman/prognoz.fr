@@ -20,14 +20,13 @@ return <<<'HTML'
     <li><strong>+{pts_1x2}&nbsp;pt</strong> — bon vainqueur (1 / N / 2 selon le sport). Ce marché
         peut être multiplié par la <em>série</em> ou par un <em>événement</em> temporaire du site.</li>
     <li><strong>+{pts_score}&nbsp;pts</strong> — score exact (football uniquement). Marché bonus.</li>
-    <li><strong>+{pts_buteur}&nbsp;pts</strong> — bon buteur (football). Marché bonus.</li>
     <li><strong>+{pts_fav_win}&nbsp;pts</strong> — marché «&nbsp;mon équipe gagne / perd&nbsp;»
         (base {pts_fav_base}, multipliée en cas de succès). Jusqu’à un club plus {fav_max}
         sélections nationales dans Mon espace.</li>
 </ul>
 <p>
-    Important&nbsp;: <strong>aucun marché ne retire de points</strong> en cas d’échec. Score exact,
-    buteur et équipe préférée sont des bonus purs (vous gagnez ou vous marquez 0). Un vainqueur
+    Important&nbsp;: <strong>aucun marché ne retire de points</strong> en cas d’échec. Score exact
+    et équipe préférée sont des bonus purs (vous gagnez ou vous marquez 0). Un vainqueur
     (1x2) raté ne retire rien non plus&nbsp;: seule la série repart à zéro. Le total de points et
     le score de saison ne descendent jamais sous zéro.
 </p>
@@ -83,6 +82,10 @@ return <<<'HTML'
     n’est pas fiable à temps (quota, match introuvable, doublon d’adversaires, etc.), {app}
     préfère <strong>reporter ou annuler</strong> plutôt que d’afficher un résultat inventé. Les
     pronostics concernés sont alors tranchés de façon neutre pour tous les joueurs concernés.
+</p>
+<p>
+    Au football, c’est le score à la fin du match qui compte, prolongation comprise. Les tirs au but ne
+    comptent pas&nbsp;: un match qui va jusque-là est un nul (N).
 </p>
 <p>
     Dans Mon espace, l’historique montre les tickets déjà tranchés. Un bandeau peut signaler de

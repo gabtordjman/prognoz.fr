@@ -1164,7 +1164,7 @@ function importCalendarEvent(PDO $pdo, array $event, array $sportMeta): bool
     $competition = $event['sport_title'] ?? ($sportMeta['title'] ?? $sportKey);
     $eventSport  = $event['sport_key'] ?? $sportKey;
 
-    if (sportGroupFromKey($eventSport) === '') {
+    if (sportGroupFromKey($eventSport) === '' || !sportHasAutomaticResults($eventSport)) {
         importSkip('bad_sport');
         return false;
     }
@@ -1528,12 +1528,21 @@ function syncMatchScores(PDO $pdo, ?int $daysFrom = null, ?int $maxSports = null
         return 0;
     }
 
-    $daysFrom  = $daysFrom ?? (int) SCORES_CATCHUP_DAYS;
-    $sportKeys = sportsAwaitingResults($pdo, $budget);
-    if (empty($sportKeys)) {
-        return 0;
+    $resolved = 0;
+    foreach (sportsAwaitingResults($pdo, $budget) as $sportKey) {
+        // Stop net si le quota a basculé sous la réserve pendant la boucle.
+        if (!oddsQuotaAllows('scores')) {
+            break;
+        }
+        $resolved += applyOddsScores($pdo, $sportKey, oddsFetchScores($sportKey, $daysFrom ?? (int) SCORES_CATCHUP_DAYS, $bypassCache));
     }
 
+    return $resolved;
+}
+
+/** Applique une liste de scores The Odds API aux matchs en base et donne les points. */
+function applyOddsScores(PDO $pdo, string $sportKey, array $games): int
+{
     $byExternalId = $pdo->prepare('SELECT * FROM matches WHERE external_id = ?');
     // Repli si le match a été réimporté sous un autre external_id : on exige alors
     // un coup d'envoi proche, pour ne jamais confondre deux rencontres identiques
@@ -1554,69 +1563,62 @@ function syncMatchScores(PDO $pdo, ?int $daysFrom = null, ?int $maxSports = null
 
     $resolved = 0;
 
-    foreach ($sportKeys as $sportKey) {
-        // Stop net si le quota a basculé sous la réserve pendant la boucle.
-        if (!oddsQuotaAllows('scores')) {
-            break;
+    foreach ($games as $game) {
+        if (!is_array($game)) {
+            continue;
         }
 
-        foreach (oddsFetchScores($sportKey, $daysFrom, $bypassCache) as $game) {
-            if (!is_array($game)) {
-                continue;
-            }
+        $home     = trim((string) ($game['home_team'] ?? ''));
+        $away     = trim((string) ($game['away_team'] ?? ''));
+        $commence = isset($game['commence_time']) ? strtotime((string) $game['commence_time']) : false;
 
-            $home     = trim((string) ($game['home_team'] ?? ''));
-            $away     = trim((string) ($game['away_team'] ?? ''));
-            $commence = isset($game['commence_time']) ? strtotime((string) $game['commence_time']) : false;
+        $match = null;
+        if (!empty($game['id'])) {
+            $byExternalId->execute([$game['id']]);
+            $match = $byExternalId->fetch() ?: null;
+        }
+        if (!$match && $home !== '' && $away !== '' && $commence !== false) {
+            $kickoff = gmdate('Y-m-d H:i:s', $commence);
+            $byTeams->execute([$sportKey, $home, $away, $kickoff, $kickoff, $kickoff]);
+            $candidates = $byTeams->fetchAll();
+            // Deux candidats dans la même fenêtre : appariement ambigu, on s'abstient.
+            $match = count($candidates) === 1 ? $candidates[0] : null;
+        }
+        if (!$match) {
+            continue;
+        }
 
-            $match = null;
-            if (!empty($game['id'])) {
-                $byExternalId->execute([$game['id']]);
-                $match = $byExternalId->fetch() ?: null;
-            }
-            if (!$match && $home !== '' && $away !== '' && $commence !== false) {
-                $kickoff = gmdate('Y-m-d H:i:s', $commence);
-                $byTeams->execute([$sportKey, $home, $away, $kickoff, $kickoff, $kickoff]);
-                $candidates = $byTeams->fetchAll();
-                // Deux candidats dans la même fenêtre : appariement ambigu, on s'abstient.
-                $match = count($candidates) === 1 ? $candidates[0] : null;
-            }
-            if (!$match) {
-                continue;
-            }
+        if ($match['resultat_1x2'] !== null && $match['resultat_1x2'] !== '') {
+            continue;
+        }
 
-            if ($match['resultat_1x2'] !== null && $match['resultat_1x2'] !== '') {
-                continue;
-            }
-
-            if (empty($game['completed'])) {
-                if (utcDatetimeTimestamp($match['date_match']) <= time()) {
-                    $setEnCours->execute([$match['id']]);
-                }
-                continue;
-            }
-
-            // Scores appariés sur NOS noms d'équipes : le sens domicile/extérieur
-            // stocké ne peut pas être inversé par rapport à ce que voit le joueur.
-            $scores = extractMatchScores(
-                $game['scores'] ?? null,
-                (string) $match['equipe_home'],
-                (string) $match['equipe_away']
-            );
-            $result1x2 = $scores === null
-                ? null
-                : result1x2FromScores($scores['home'], $scores['away'], matchHasDraw($match['sport']));
-
-            // Sans score exploitable, on attend la passe suivante plutôt que de clôturer à vide.
-            if ($scores === null || $result1x2 === null) {
+        if (empty($game['completed'])) {
+            if (utcDatetimeTimestamp($match['date_match']) <= time()) {
                 $setEnCours->execute([$match['id']]);
-                continue;
             }
-
-            $setResult->execute([$result1x2, $scores['home'], $scores['away'], $match['id']]);
-            scoreMatch($pdo, (int) $match['id']);
-            $resolved++;
+            continue;
         }
+
+        // Scores appariés sur NOS noms d'équipes : le sens domicile/extérieur
+        // stocké ne peut pas être inversé par rapport à ce que voit le joueur.
+        $scores = extractMatchScores(
+            $game['scores'] ?? null,
+            (string) $match['equipe_home'],
+            (string) $match['equipe_away']
+        );
+        $result1x2 = $scores === null
+            ? null
+            : result1x2FromScores($scores['home'], $scores['away'], matchHasDraw($match['sport']));
+
+        // Sans score exploitable, on attend la passe suivante plutôt que de clôturer à vide.
+        if ($scores === null || $result1x2 === null) {
+            $setEnCours->execute([$match['id']]);
+            continue;
+        }
+
+        $setResult->execute([$result1x2, $scores['home'], $scores['away'], $match['id']]);
+        scoreMatch($pdo, (int) $match['id']);
+        $resolved++;
     }
 
     return $resolved;
@@ -1766,8 +1768,12 @@ function voidStalePredictions(PDO $pdo): int
     ensureMatchStatutSchema($pdo);
 
     $now     = matchSqlNow();
-    $maxWait = (int) RESULT_MAX_WAIT_DAYS;
-    $catchup = (int) SCORES_CATCHUP_DAYS;
+    // football-data.org garde les scores : ses championnats ont une semaine pour être rattrapés
+    $maxWait = (string) (int) RESULT_MAX_WAIT_DAYS;
+    if (footballDataConfigured()) {
+        $keys = implode(',', array_map(static fn ($k) => $pdo->quote($k), array_keys(FOOTBALL_DATA_COMPETITIONS)));
+        $maxWait = "IF(m.sport IN ($keys), " . (int) FOOTBALL_DATA_WAIT_DAYS . ', ' . (int) RESULT_MAX_WAIT_DAYS . ')';
+    }
 
     $detailStmt = $pdo->query(
         "SELECT p.id, p.user_id, u.pseudo, u.email,
@@ -1817,68 +1823,6 @@ function voidStalePredictions(PDO $pdo): int
 
     if ($withPendingIds === [] && $orphanIds === [] && $rows === []) {
         return 0;
-    }
-
-    $candidateIds = $withPendingIds;
-    if ($candidateIds !== [] && oddsApiConfigured() && oddsQuotaAllows('scores')) {
-        $ph = implode(',', array_fill(0, count($candidateIds), '?'));
-        $sportQ = $pdo->prepare(
-            "SELECT DISTINCT sport FROM matches WHERE id IN ($ph) AND sport <> ''"
-        );
-        $sportQ->execute($candidateIds);
-        $sports = $sportQ->fetchAll(PDO::FETCH_COLUMN) ?: [];
-        $passes = 0;
-        foreach ($sports as $sportKey) {
-            if ($passes >= 3 || !oddsQuotaAllows('scores')) {
-                break;
-            }
-            $sportKey = (string) $sportKey;
-            $games = oddsFetchScores($sportKey, $catchup, true);
-            $passes++;
-            foreach ($games as $game) {
-                if (!is_array($game) || empty($game['completed']) || empty($game['id'])) {
-                    continue;
-                }
-                $byExt = $pdo->prepare(
-                    'SELECT * FROM matches WHERE external_id = ? AND (resultat_1x2 IS NULL OR resultat_1x2 = "")'
-                );
-                $byExt->execute([$game['id']]);
-                $match = $byExt->fetch() ?: null;
-                if (!$match || !in_array((int) $match['id'], $candidateIds, true)) {
-                    continue;
-                }
-                $scores = extractMatchScores(
-                    $game['scores'] ?? null,
-                    (string) $match['equipe_home'],
-                    (string) $match['equipe_away']
-                );
-                $result1x2 = $scores === null
-                    ? null
-                    : result1x2FromScores($scores['home'], $scores['away'], matchHasDraw($match['sport']));
-                if ($scores === null || $result1x2 === null) {
-                    continue;
-                }
-                $pdo->prepare(
-                    'UPDATE matches SET statut = "termine", resultat_1x2 = ?, score_home = ?, score_away = ?
-                     WHERE id = ?'
-                )->execute([$result1x2, $scores['home'], $scores['away'], $match['id']]);
-                scoreMatch($pdo, (int) $match['id']);
-            }
-        }
-
-        $withPendingStmt = $pdo->query(
-            "SELECT m.id
-             FROM matches m
-             INNER JOIN prediction_markets pm ON pm.match_id = m.id
-             INNER JOIN predictions p ON p.market_id = pm.id AND p.statut = 'en_attente'
-             WHERE m.date_match < DATE_SUB({$now}, INTERVAL {$maxWait} DAY)
-               AND (m.resultat_1x2 IS NULL OR m.resultat_1x2 = '')
-               AND m.statut NOT IN ('annule', 'reporte')
-             GROUP BY m.id
-             ORDER BY MIN(m.date_match) ASC
-             LIMIT 80"
-        );
-        $withPendingIds = array_map('intval', $withPendingStmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
     }
 
     $voided = 0;

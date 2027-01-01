@@ -7,7 +7,7 @@ if (!defined('APP_BOOT')) {
 return <<<'HTML'
 <p>
     {app} est un <strong>jeu social gratuit de pronostics sportifs</strong>. Depuis la première
-    version, le principe n’a pas bougé&nbsp;: défier ses potes sur le foot, le basket et le tennis,
+    version, le principe n’a pas bougé&nbsp;: défier ses potes sur le foot et le basket,
     gagner des <strong>points de jeu</strong>, comparer les classements et discuter en communauté —
     sans jamais miser d’argent, sans bookmaker, sans gain monétaire.
 </p>
@@ -67,7 +67,8 @@ return <<<'HTML'
 
 <h2>Sports et matchs</h2>
 <p>
-    Selon la période&nbsp;: football, basketball, tennis. Les calendriers viennent de données
+    Football et basketball toute la saison, quelques tournois de tennis selon la période. {app} ne
+    propose que des compétitions dont le score est publié automatiquement. Les calendriers viennent de données
     sportives tierces. Si le résultat n’est pas fiable à temps ou si le match est ambigu, on
     préfère reporter ou annuler plutôt que d’inventer un score. Mieux vaut un match reporté
     qu’un mauvais résultat pour tout le monde.

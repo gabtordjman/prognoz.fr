@@ -157,7 +157,7 @@ function probeOddsApiQuota(?string $apiKey = null): array
         ];
     }
 
-    $url = 'https://api.the-odds-api.com/v4/sports?' . http_build_query([
+    $url = ODDS_API_BASE . '/v4/sports?' . http_build_query([
         'apiKey' => $key,
         '_' => (string) time(),
     ]);
@@ -555,6 +555,8 @@ function oddsSportsForSync(bool $forceRefresh = false, bool $allowProbe = true):
             }
         }
     }
+
+    $byKey = array_filter($byKey, static fn ($key) => sportHasAutomaticResults((string) $key), ARRAY_FILTER_USE_KEY);
 
     $selected = [];
     $probes   = ['Tennis' => 0, 'Basketball' => 0, 'Soccer' => 0];

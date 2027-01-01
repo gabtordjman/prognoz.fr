@@ -124,6 +124,8 @@ return <<<'HTML'
     <li><strong>The Odds API</strong> — the server queries this API for fixtures and odds.
         <strong>No account data is sent</strong> to that third party.
         Site: <a href="{odds_url}" rel="noopener noreferrer">the-odds-api.com</a>.</li>
+    <li><strong>football-data.org</strong> — the server reads major football results there.
+        <strong>No account data is sent</strong>.</li>
     <li><strong>Browser / OS push services</strong> (Web Push infrastructure from Google, Mozilla or
         Apple, depending on your browser) — only if you enable notifications; technical subscription
         data.</li>

@@ -19,12 +19,11 @@ return <<<'HTML'
     <li><strong>+{pts_1x2}&nbsp;pt</strong> — correct winner (1 / D / 2 depending on the sport).
         This market can be multiplied by a <em>streak</em> or a temporary site <em>event</em>.</li>
     <li><strong>+{pts_score}&nbsp;pts</strong> — exact score (football only). Bonus market.</li>
-    <li><strong>+{pts_buteur}&nbsp;pts</strong> — correct scorer (football). Bonus market.</li>
     <li><strong>+{pts_fav_win}&nbsp;pts</strong> — “my team wins / loses” market (base {pts_fav_base},
         multiplied on a hit). Up to one club plus {fav_max} national selections in My space.</li>
 </ul>
 <p>
-    Important: <strong>no market removes points</strong> on a miss. Exact score, scorer and favourite
+    Important: <strong>no market removes points</strong> on a miss. Exact score and favourite
     team are pure bonuses (you win or score 0). A wrong winner (1x2) also removes nothing — only the
     streak resets. Profile total and season score never go below zero.
 </p>
@@ -75,6 +74,10 @@ return <<<'HTML'
     Scores arrive via sync with external sports data. If a score is not reliable in time (quota,
     missing fixture, duplicate opponents, etc.), {app} prefers to <strong>postpone or void</strong>
     rather than invent a result. Affected picks are then settled neutrally for everyone involved.
+</p>
+<p>
+    In football, the score at the end of the match counts, extra time included. Penalty shoot-outs do not
+    count: a match that goes that far is a draw (D).
 </p>
 <p>
     In My space, history shows settled slips. A banner may flag new results. If a match looks wrong,

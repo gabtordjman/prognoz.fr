@@ -86,6 +86,22 @@ adminLayoutStart('Vue d’ensemble', 'dashboard');
     </div>
 </div>
 
+<?php $auto = resultsState(); $bilan = is_array($auto['bilan'] ?? null) ? $auto['bilan'] : []; $age = time() - (int) ($auto['dernier'] ?? 0); ?>
+<div class="ops-panel">
+    <div class="ops-panel-head">Passage automatique</div>
+    <div class="ops-panel-body">
+        <?php if (empty($auto['dernier'])): ?>
+            <p><strong>Il n’a encore jamais tourné.</strong> Sur le serveur : <span class="ops-mono">systemctl status prognoz-pronos.timer</span></p>
+        <?php else: ?>
+            <p><?= $age > 2400 ? '<strong>En retard.</strong> ' : '' ?>Dernier passage il y a <span class="ops-mono"><?= (int) ceil($age / 60) ?></span> min
+            · Crédits The Odds API restants : <span class="ops-mono"><?= e((string) (oddsQuotaRemaining() ?? '?')) ?></span>
+            · football-data.org : <?= !footballDataConfigured() ? 'pas de clé' : (!empty($auto['fd_error']) ? 'en panne (' . e((string) $auto['fd_error']) . ')' : 'répond') ?></p>
+            <?php if (oddsQuotaState()['last_error'] !== null): ?><p>The Odds API : <?= e((string) oddsQuotaState()['last_error']) ?></p><?php endif; ?>
+            <?php foreach ((array) ($bilan['erreurs'] ?? []) as $etape => $erreur): ?><p>Erreur, étape <?= e((string) $etape) ?> : <?= e((string) $erreur) ?></p><?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+</div>
+
 <div class="ops-panel">
     <div class="ops-panel-head">Actions rapides — rapports</div>
     <div class="ops-panel-body">

@@ -288,6 +288,8 @@ a:hover { color: var(--green); }
         background var(--dur-fast) ease;
 }
 
+.nav-link-casino { border: 1px solid var(--brass-light); }
+.nav-link-casino small { margin-left: 0.25em; font-size: 0.75em; opacity: 0.8; }
 .nav-link:active {
     transform: none;
 }

@@ -129,14 +129,39 @@ function marketPenalty(string $type): int
 /**
  * @param int $points Gain positif si correct ; perte négative ou 0 si incorrect
  */
-function applyPredictionResult(PDO $pdo, array $pred, bool $correct, int $points, bool $affectsSerie): void
+function applyPredictionResult(PDO $pdo, array $pred, bool $correct, int $points, bool $affectsSerie): bool
+{
+    ensurePredictionHistorySchema($pdo);
+    // tout ou rien, et une seule fois : le passage automatique et une page ouverte peuvent compter le même match en même temps
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $done = writePredictionResult($pdo, $pred, $correct, $points, $affectsSerie);
+        if ($own) {
+            $pdo->commit();
+        }
+        return $done;
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function writePredictionResult(PDO $pdo, array $pred, bool $correct, int $points, bool $affectsSerie): bool
 {
     $statut = $correct ? 'correct' : 'incorrect';
     $stored = $correct ? max(0, $points) : min(0, $points);
-    ensurePredictionHistorySchema($pdo);
-    $pdo->prepare(
-        'UPDATE predictions SET statut = ?, points_gagnes = ?, resolved_at = UTC_TIMESTAMP() WHERE id = ?'
-    )->execute([$statut, $stored, $pred['id']]);
+    $up = $pdo->prepare(
+        'UPDATE predictions SET statut = ?, points_gagnes = ?, resolved_at = UTC_TIMESTAMP() WHERE id = ? AND statut = "en_attente"'
+    );
+    $up->execute([$statut, $stored, $pred['id']]);
+    if ($up->rowCount() !== 1) {
+        return false;
+    }
 
     if ($correct && $stored > 0) {
         $pdo->prepare(
@@ -179,6 +204,8 @@ function applyPredictionResult(PDO $pdo, array $pred, bool $correct, int $points
             $pdo->prepare('UPDATE users SET serie_en_cours = 0 WHERE id = ?')->execute([$pred['user_id']]);
         }
     }
+
+    return true;
 }
 
 /** Annule les pronos en attente d'un marché (0 pt, hors stats win/loss). */
@@ -236,8 +263,7 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
                 $pen = marketPenalty('fav_team');
                 $award = $pen > 0 ? -$pen : 0;
             }
-            applyPredictionResult($pdo, $pred, $correct, $award, false);
-            if ($correct) {
+            if (applyPredictionResult($pdo, $pred, $correct, $award, false) && $correct) {
                 $matchLabel = ($match['equipe_home'] ?? '') . ' – ' . ($match['equipe_away'] ?? '');
                 notifyWinPush(
                     $pdo,
@@ -313,8 +339,7 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
             $pen = marketPenalty($type);
             $award = $pen > 0 ? -$pen : 0;
         }
-        applyPredictionResult($pdo, $pred, $correct, $award, $affectsSerie);
-        if ($correct) {
+        if (applyPredictionResult($pdo, $pred, $correct, $award, $affectsSerie) && $correct) {
             $matchLabel = ($match['equipe_home'] ?? '') . ' – ' . ($match['equipe_away'] ?? '');
             notifyWinPush(
                 $pdo,

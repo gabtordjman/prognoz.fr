@@ -7,7 +7,7 @@ if (!defined('APP_BOOT')) {
 return <<<'HTML'
 <p>
     {app} is a <strong>free social sports-prediction game</strong>. Since the first release the
-    idea has stayed the same: challenge your friends on football, basketball and tennis, earn
+    idea has stayed the same: challenge your friends on football and basketball, earn
     <strong>game points</strong>, compare rankings and chat in communities — never wagering money,
     never using a bookmaker, never cashing out.
 </p>
@@ -64,7 +64,8 @@ return <<<'HTML'
 
 <h2>Sports and fixtures</h2>
 <p>
-    Depending on the period: football, basketball, tennis. Calendars come from third-party sports
+    Football and basketball all season, a few tennis tournaments depending on the period. {app} only
+    offers competitions whose scores are published automatically. Calendars come from third-party sports
     data. If a result is not reliable in time or the fixture is ambiguous, we postpone or void
     rather than invent a score. A postponed match beats a wrong result for everyone.
 </p>

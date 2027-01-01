@@ -6,7 +6,7 @@ Gratuit, sans argent réel : on joue pour les points et le classement.
 |         |                                      |
 | ------- | ------------------------------------ |
 | Site    | [prognoz.fr](https://www.prognoz.fr) |
-| Version | **1.4.2**                            |
+| Version | **1.5.0**                            |
 
 Le serveur web ne doit servir que le dossier **`public/`**. Le reste (`app/`, `.env`, etc.) reste hors web.
 
@@ -15,8 +15,8 @@ Le serveur web ne doit servir que le dossier **`public/`**. Le reste (`app/`, `.
 ## Contenu
 
 **Cœur**
-- Matchs (The Odds API) : 1/N/2, score exact, buteur, équipe préférée
-- Scores live football (API-Football) : minute + score sur les matchs déjà pronostiqués
+- Matchs (The Odds API, seulement les compétitions dont le score est publié) : 1/N/2, score exact, buteur, équipe préférée
+- Résultats automatiques : football-data.org (grands championnats) et The Odds API (le reste)
 - Ticket de pronos + points / séries / saisons (marchés durs = bonus, sans pénalité)
 - Communautés, amis, chat chiffré
 - Classements saison
@@ -53,28 +53,14 @@ Pas à pas lab : [`docs/lab-setup.md`](docs/lab-setup.md) ou le wiki **Installat
 
 ---
 
-## Cron & sync
+## Passage automatique
 
-Toutes les 15–30 min (prod) :
+Toutes les dix minutes, le serveur lance `php tools/passage.php` (en `www-data`). Il fait tout :
+calendrier, résultats, points, pourcentages, fin de saison, ménage, rappels. Détail dans `app/results.php`.
 
-```bash
-curl -s "https://www.prognoz.fr/api/sync?cron=1&key=VOTRE_CRON_SECRET"
-# ou
-*/15 * * * * cd /var/www/prognoz && php tools/resolve_results.php >> var/log/resolve.log 2>&1
-```
-
-Sans cron, une sync légère tourne quand même côté site (throttlée).  
-Live foot : rafraîchi via cache navigateur ; appels API-Football plafonnés
-(`LIVE_FOOTBALL_SYNC_INTERVAL` défaut 300 s, `LIVE_FOOTBALL_HT_SYNC_SECONDS` défaut 600 s à la mi-temps, `LIVE_FOOTBALL_DAILY_BUDGET` défaut 80). Aucun appel API s’il n’y a aucun match suivi.
-
-Smoke live (serveur) :
-
-```bash
-php tools/test_live_football.php
-php tools/smoke_live_football.php --sync
-```
-
-Détail des modes : wiki **Exploitation**.
+- Une seule clé The Odds API suffit : 500 crédits par mois, répartis jour par jour.
+- Sans clé football-data.org, tous les résultats passent par The Odds API et coûtent plus de crédits.
+- État du dernier passage : Admin, Tableau de bord.
 
 ---
 
