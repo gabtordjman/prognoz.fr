@@ -132,105 +132,63 @@ releaseSession();
 <?php layoutTopbar($user, 'matchs'); ?>
 
 <?php if (!$user): ?>
-<header class="hero hero-guest">
-    <div class="hero-guest-grid">
-        <div class="hero-guest-visual" aria-hidden="true">
-            <div class="hero-scene">
-                <div class="hero-scene-bar"></div>
-                <div class="hero-scene-felt"></div>
-                <div class="hero-scene-ball hero-scene-ball--foot"><i class="fa-solid fa-futbol"></i></div>
-                <div class="hero-scene-ball hero-scene-ball--basket"><i class="fa-solid fa-basketball"></i></div>
-                <div class="hero-scene-ball hero-scene-ball--tennis"><?php renderSportIcon('tennis-racket'); ?></div>
-                <div class="hero-scene-chalk">1 · N · 2</div>
-            </div>
-        </div>
-        <div class="hero-guest-copy">
+<header class="hero2">
+    <div class="wrap hero2-in">
+        <div class="hero2-copy">
             <h1><?= e(t('home.hero_title')) ?></h1>
-            <p class="hero-lead"><?= e(t('home.hero_lead')) ?></p>
-            <div class="hero-guest-cta">
-                <a href="<?= e(url('auth/register.php?redirect=index.php')) ?>" class="btn btn-primary btn-lg hero-cta-main">
-                    <i class="fa-solid fa-ticket"></i> <?= e(t('home.cta_play')) ?>
-                </a>
+            <p><?= e(t('home.hero_lead')) ?></p>
+            <div class="hero2-cta">
+                <a href="<?= e(url('auth/register.php?redirect=index.php')) ?>" class="btn btn-accent btn-lg"><?= e(t('nav.register')) ?></a>
                 <a href="<?= e(url('legal/comment-ca-marche.php')) ?>" class="btn btn-ghost btn-lg"><?= e(t('nav.howto')) ?></a>
             </div>
         </div>
+        <ol class="hero2-steps">
+            <li><i class="fa-solid fa-futbol" aria-hidden="true"></i><span><strong><?= e(t('ui.step1')) ?></strong><?= e(t('ui.step1_d')) ?></span></li>
+            <li><i class="fa-solid fa-ticket" aria-hidden="true"></i><span><strong><?= e(t('ui.step2')) ?></strong><?= e(t('ui.step2_d')) ?></span></li>
+            <li><i class="fa-solid fa-trophy" aria-hidden="true"></i><span><strong><?= e(t('ui.step3')) ?></strong><?= e(t('ui.step3_d', ['n' => (int) SAISON_DUREE_JOURS])) ?></span></li>
+        </ol>
     </div>
 </header>
 <?php endif; ?>
 
-<div class="app-main app-main-wide">
+<main class="app-main">
     <?php foreach ($flashes as $f): ?>
         <div class="alert alert-<?= e($f['type']) ?>"><?= e($f['message']) ?></div>
     <?php endforeach; ?>
 
     <?php renderHomeHighlightBanner($homeHighlights ?? []); ?>
+    <?php if ($user): ?><?php renderOnboardingChecklist($pdo, $user); ?><?php endif; ?>
 
-    <?php if ($user): ?>
-        <?php renderOnboardingChecklist($pdo, $user); ?>
-    <?php endif; ?>
-
-    <div class="pronos-page" id="matches">
-    <?php if ($user): ?>
-        <header class="page-head">
-            <h1 class="page-title"><?= e(t('home.matches_today')) ?></h1>
-            <?php if ($hasHomeContent): ?>
-            <p class="page-sub"><?php
-                if ($liveCount > 0 && $totalAffichés > 0) {
-                    echo e(t('home.live_and_upcoming', ['live' => $liveCount, 'n' => $totalAffichés]));
-                } elseif ($liveCount > 0) {
-                    echo e(t('home.live_only', ['n' => $liveCount]));
-                } else {
-                    echo e($totalAffichés > 1 ? t('home.meetings_other', ['n' => $totalAffichés]) : t('home.meetings_one', ['n' => $totalAffichés]));
-                }
-            ?></p>
-            <?php endif; ?>
-        </header>
-    <?php endif; ?>
-    <?php if ($hasHomeContent): ?>
-        <div class="sport-cat-sticky-sentinel" id="sportCatSentinel" aria-hidden="true"></div>
-        <div class="sport-cat-panel" id="sportCatPanel">
-                    <div class="sport-cat-panel-head"><?= e(t('home.choose_cat')) ?></div>
-                    <nav class="sport-cat-nav" id="sportCatNav" aria-label="<?= e(t('home.cat_aria')) ?>">
-                    <button type="button" class="sport-cat-btn is-active" data-cat="all">
-                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i> <?= e(t('home.all')) ?>
-                        <span class="sport-cat-count"><?= $totalAffichés + $liveCount ?></span>
-                    </button>
+    <div class="board" id="matches">
+        <div class="board-main">
+            <header class="board-head">
+                <h2 class="phead-title"><?= e(t('home.title')) ?></h2>
+                <?php if ($hasHomeContent): ?>
+                <nav class="cats" id="sportCatNav" aria-label="<?= e(t('home.cat_aria')) ?>">
+                    <button type="button" class="sport-cat-btn cat is-active" data-cat="all"><?= e(t('home.all')) ?> <small><?= $totalAffichés + $liveCount ?></small></button>
                     <?php if ($liveCount > 0): ?>
-                    <button type="button" class="sport-cat-btn sport-cat-btn--live" data-cat="live">
-                        <span class="sport-cat-live-dot" aria-hidden="true"></span> <?= e(t('home.live_now')) ?>
-                        <span class="sport-cat-count"><?= $liveCount ?></span>
-                    </button>
+                    <button type="button" class="sport-cat-btn cat" data-cat="live"><span class="sport-cat-live-dot" aria-hidden="true"></span> <?= e(t('home.live_now')) ?> <small><?= $liveCount ?></small></button>
                     <?php endif; ?>
                     <?php foreach (sportCategories() as $cat):
-                        $ui = sportCategoryUi($cat);
-                        $count = count($matchsByCategoryDisplay[$cat]);
-                        if ($count === 0) {
+                        if (!$matchsByCategoryDisplay[$cat]) {
                             continue;
                         }
+                        $ui = sportCategoryUi($cat);
                     ?>
-                    <button type="button" class="sport-cat-btn" data-cat="<?= e($cat) ?>">
-                        <?php renderSportIcon($ui['icon']); ?> <?= e($ui['label']) ?>
-                        <span class="sport-cat-count"><?= $count ?></span>
-                    </button>
+                    <button type="button" class="sport-cat-btn cat" data-cat="<?= e($cat) ?>"><?php renderSportIcon($ui['icon']); ?> <?= e($ui['label']) ?> <small><?= count($matchsByCategoryDisplay[$cat]) ?></small></button>
                     <?php endforeach; ?>
-            </nav>
-        </div>
-    <?php endif; ?>
+                </nav>
+                <?php endif; ?>
+            </header>
 
-        <div class="pronos-matches">
             <?php if (!$hasHomeContent): ?>
                 <div class="panel"><div class="panel-body empty-msg"><?= e(t('home.no_matches')) ?></div></div>
-            <?php else: ?>
+            <?php endif; ?>
 
-                <?php if ($liveCount > 0): ?>
-                <section class="sport-section sport-section--live" data-cat-section="live" id="liveMatchesSection">
-                    <header class="sport-section-head">
-                        <h2 class="sport-section-title sport-section-title--live">
-                            <span class="sport-cat-live-dot" aria-hidden="true"></span>
-                            <?= e(t('home.live_section')) ?>
-                        </h2>
-                        <span class="sport-section-meta"><?= e(t('home.live_section_hint')) ?></span>
-                    </header>
+            <?php if ($liveCount > 0): ?>
+            <section class="cat-sec" data-cat-section="live" id="liveMatchesSection">
+                <h3 class="day"><?= e(t('home.live_section')) ?></h3>
+                <div class="slip"><div class="slip-body">
                     <?php foreach ($liveMatchesDisplay as $m):
                         $mid = (int) $m['id'];
                         $liveSnap = $liveFootballSnaps[(string) $mid] ?? null;
@@ -295,335 +253,37 @@ releaseSession();
                         <div class="match-slip-edge match-slip-edge-bottom" aria-hidden="true"></div>
                     </article>
                     <?php endforeach; ?>
-                </section>
-                <?php endif; ?>
-
-                <?php foreach (sportCategories() as $cat):
-                    $ui = sportCategoryUi($cat);
-                    $catMatchs = $matchsByCategoryDisplay[$cat];
-                    if (empty($catMatchs)) {
-                        continue;
-                    }
-                ?>
-                <section class="sport-section" data-cat-section="<?= e($cat) ?>">
-                    <header class="sport-section-head">
-                        <h2 class="sport-section-title match-cat-<?= e($cat) ?>">
-                            <?php renderSportIcon($ui['icon']); ?>
-                            <?= e($ui['label']) ?>
-                        </h2>
-                        <span class="sport-section-meta"><?= e(t('home.matches_count', ['n' => count($catMatchs), 'max' => (int) MATCHS_PAR_CATEGORIE])) ?></span>
-                    </header>
-
-                    <?php if (empty($catMatchs)): ?>
-                        <div class="panel sport-section-empty">
-                            <div class="panel-body empty-msg"><?= e(t('home.no_matches_sport', ['sport' => strtolower($ui['label'])])) ?></div>
-                        </div>
-                    <?php endif; ?>
-
-                    <?php foreach ($catMatchs as $m):
-                        $hasDraw = matchHasDraw($m['sport']);
-                        $isSoccer = isSoccerSport($m['sport']);
-                        $ferme = utcDatetimeTimestamp($m['date_match']) <= time();
-                        $market1x2 = null;
-                        $marketScore = null;
-                        $marketButeur = null;
-                        $marketFav = null;
-                        foreach ($m['markets'] as $mk) {
-                            if ($mk['type'] === '1x2') $market1x2 = $mk;
-                            if ($mk['type'] === 'score_exact') $marketScore = $mk;
-                            if ($mk['type'] === 'buteur') $marketButeur = $mk;
-                            if ($mk['type'] === 'fav_team') $marketFav = $mk;
-                        }
-                        if (!$market1x2) continue;
-                        $mid1x2 = (int) $market1x2['id'];
-                        $choix1x2 = $predictions[$mid1x2]['reponse'] ?? null;
-                        $pickChoices = $hasDraw
-                            ? ['1' => '1', 'N' => 'N', '2' => '2']
-                            : ['1' => $m['equipe_home'], '2' => $m['equipe_away']];
-                        $hasScoreMarket = $isSoccer && $marketScore;
-                        $hasButeurMarket = $isSoccer
-                            && $marketButeur
-                            && soccerSportHasScorerOdds($m['sport'])
-                            && !empty($marketButeur['options']);
-                        $buteurOptions = $hasButeurMarket ? ($marketButeur['options'] ?? []) : [];
-                        $favInMatch = ($user && $marketFav)
-                            ? matchFavoriteTeamsInMatch($m, $userFavTeams)
-                            : [];
-                        $hasFavMarket = $favInMatch !== [];
-                        $hasExtraMarkets = $hasScoreMarket || $hasButeurMarket || $hasFavMarket;
-                        $extraHints = array_values(array_filter([
-                            $hasFavMarket ? t('home.fav_team') : null,
-                            $hasScoreMarket ? t('home.exact_score') : null,
-                            $hasButeurMarket ? t('home.scorer') : null,
-                        ]));
-                        $extraPts = [];
-                        if ($hasFavMarket) {
-                            $extraPts[] = '+' . marketPoints('fav_team');
-                        }
-                        if ($hasButeurMarket) {
-                            $extraPts[] = '+' . POINTS_BUTEUR;
-                        }
-                        if ($hasScoreMarket) {
-                            $extraPts[] = '+' . POINTS_SCORE_EXACT;
-                        }
-                        $extraOpen = false;
-                        if ($hasExtraMarkets) {
-                            foreach ([$marketFav, $marketScore, $marketButeur] as $extraMarket) {
-                                if (!$extraMarket) {
-                                    continue;
-                                }
-                                $extraMid = (int) $extraMarket['id'];
-                                if (!empty($predictions[$extraMid])) {
-                                    $extraOpen = true;
-                                    break;
-                                }
-                            }
-                        }
-                    ?>
-                    <article class="match-card match-slip<?= $extraOpen ? ' is-markets-open' : '' ?><?= $ferme ? ' is-picks-closed' : '' ?>"
-                             data-match-cat="<?= e($cat) ?>"
-                             data-match-id="<?= (int) $m['id'] ?>">
-                        <div class="match-slip-edge match-slip-edge-top" aria-hidden="true"></div>
-                        <div class="match-card-body">
-                        <div class="match-meta">
-                            <span class="match-comp match-cat-<?= e(sportCategory($m['sport'])) ?>">
-                                <?= e($m['competition']) ?>
-                            </span>
-                            <time><?= e(formatMatchWhen($m['date_match'])) ?></time>
-                        </div>
-                        <div class="match-teams">
-                            <span class="team home"><?= e($m['equipe_home']) ?></span>
-                            <span class="vs">–</span>
-                            <span class="team away"><?= e($m['equipe_away']) ?></span>
-                        </div>
-
-                        <?php if ($ferme): ?>
-                            <p class="match-locked"><?= e(t('home.picks_closed')) ?></p>
-                        <?php else: ?>
-
-                        <?php if ($market1x2): ?>
-                        <div class="market-block">
-                            <div class="market-label"><?= e(t('home.winner')) ?> <span class="pts-tag">+1</span></div>
-                            <div class="pick-row<?= $hasDraw ? '' : ' pick-row-2' ?>"
-                                 data-market="<?= $mid1x2 ?>">
-                                <?php
-                                $probCols = ['1' => 'prob_1', 'N' => 'prob_n', '2' => 'prob_2'];
-                                foreach ($pickChoices as $val => $lbl):
-                                    $probVal = $m[$probCols[$val]] ?? null;
-                                ?>
-                                <button type="button" class="pick-btn<?= $choix1x2 === $val ? ' selected' : '' ?><?= $probVal === null ? ' pick-btn--no-prob' : '' ?>" data-pick="<?= e($val) ?>">
-                                    <span class="pick-val"><?= e($lbl) ?></span>
-                                    <?php if ($probVal !== null): ?>
-                                    <span class="pick-prob"><?= (float) $probVal ?>%</span>
-                                    <?php else: ?>
-                                    <span class="pick-prob pick-prob--empty" aria-hidden="true">—</span>
-                                    <?php endif; ?>
-                                </button>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php if ($hasExtraMarkets): ?>
-                        <button type="button"
-                                class="match-markets-toggle"
-                                aria-expanded="<?= $extraOpen ? 'true' : 'false' ?>"
-                                aria-controls="matchMarkets-<?= (int) $m['id'] ?>">
-                            <span class="match-markets-toggle-text">
-                                <span class="match-markets-toggle-label"><?= e(t('home.more_picks')) ?></span>
-                                <span class="match-markets-toggle-hint"><?= e(implode(' · ', $extraHints)) ?></span>
-                            </span>
-                            <span class="match-markets-toggle-pts"><?= e(implode(' / ', $extraPts)) ?> pts</span>
-                            <i class="fa-solid fa-chevron-down match-markets-chevron" aria-hidden="true"></i>
-                        </button>
-                        <div class="match-markets-extra"
-                             id="matchMarkets-<?= (int) $m['id'] ?>"
-                             <?= $extraOpen ? '' : 'hidden' ?>>
-
-                        <?php if ($hasFavMarket):
-                            $midFav = (int) $marketFav['id'];
-                            $choixFav = $predictions[$midFav]['reponse'] ?? null;
-                            $favPts = marketPoints('fav_team');
-                            $parsedFavPick = is_string($choixFav) ? parseFavTeamPick($choixFav) : null;
-                            $favClash = count($favInMatch) >= 2;
-                            $supportedTeam = $parsedFavPick['team']
-                                ?? (!$favClash ? ($favInMatch[0] ?? null) : null);
-                            // Compat anciens picks W/L sans équipe
-                            if ($supportedTeam === null && $parsedFavPick && ($parsedFavPick['team'] ?? null) === null && !$favClash) {
-                                $supportedTeam = $favInMatch[0] ?? null;
-                            }
-                            $pickW = $supportedTeam ? encodeFavTeamPick('W', $supportedTeam) : '';
-                            $pickL = $supportedTeam ? encodeFavTeamPick('L', $supportedTeam) : '';
-                            $selW = false;
-                            $selL = false;
-                            if ($parsedFavPick) {
-                                $sameTeam = ($parsedFavPick['team'] ?? null) === null
-                                    || ($supportedTeam !== null
-                                        && normalizeTeamName((string) $parsedFavPick['team']) === normalizeTeamName($supportedTeam));
-                                if ($sameTeam && $parsedFavPick['outcome'] === 'W') {
-                                    $selW = true;
-                                }
-                                if ($sameTeam && $parsedFavPick['outcome'] === 'L') {
-                                    $selL = true;
-                                }
-                            }
-                        ?>
-                        <div class="market-block market-block-extra market-block-fav"
-                             data-fav-clash="<?= $favClash ? '1' : '0' ?>"
-                             data-fav-home="<?= e((string) ($m['equipe_home'] ?? '')) ?>"
-                             data-fav-away="<?= e((string) ($m['equipe_away'] ?? '')) ?>">
-                            <div class="market-label">
-                                <?= e(t('home.fav_team')) ?>
-                                <span class="pts-tag pts-2">+<?= (int) $favPts ?></span>
-                            </div>
-                            <?php if ($favClash): ?>
-                            <div class="fav-support-row" data-fav-support-for="<?= $midFav ?>">
-                                <span class="fav-support-label"><?= e(t('home.fav_support')) ?></span>
-                                <?php foreach ($favInMatch as $ft):
-                                    $isSup = $supportedTeam !== null
-                                        && normalizeTeamName($supportedTeam) === normalizeTeamName($ft);
-                                ?>
-                                <button type="button"
-                                        class="fav-support-btn<?= $isSup ? ' selected' : '' ?>"
-                                        data-support-team="<?= e($ft) ?>"
-                                        aria-pressed="<?= $isSup ? 'true' : 'false' ?>">
-                                    <?= e($ft) ?>
-                                </button>
-                                <?php endforeach; ?>
-                            </div>
-                            <?php else: ?>
-                            <p class="fav-team-hint"><?= e(t('home.fav_team_of', ['team' => (string) ($favInMatch[0] ?? '')])) ?></p>
-                            <?php endif; ?>
-                            <div class="pick-row pick-row-2 fav-team-picks"
-                                 data-market="<?= $midFav ?>"
-                                 data-fav-supported="<?= e((string) ($supportedTeam ?? '')) ?>">
-                                <button type="button"
-                                        class="pick-btn pick-btn--no-prob<?= $selW ? ' selected' : '' ?>"
-                                        data-pick="<?= e($pickW) ?>"
-                                        data-fav-outcome="W"
-                                        <?= $pickW === '' ? 'disabled' : '' ?>>
-                                    <span class="pick-val"><?= e(t('home.fav_win')) ?></span>
-                                </button>
-                                <button type="button"
-                                        class="pick-btn pick-btn--no-prob<?= $selL ? ' selected' : '' ?>"
-                                        data-pick="<?= e($pickL) ?>"
-                                        data-fav-outcome="L"
-                                        <?= $pickL === '' ? 'disabled' : '' ?>>
-                                    <span class="pick-val"><?= e(t('home.fav_lose')) ?></span>
-                                </button>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php if ($hasScoreMarket):
-                            $midScore = (int) $marketScore['id'];
-                            $choixScore = $predictions[$midScore]['reponse'] ?? null;
-                            $scoreCustomMax = defined('EXACT_SCORE_CUSTOM_MAX') ? (int) EXACT_SCORE_CUSTOM_MAX : 20;
-                            $scoreHomeVal = '';
-                            $scoreAwayVal = '';
-                            $hasScorePick = false;
-                            if (is_string($choixScore) && preg_match('/^(\d+)-(\d+)$/', $choixScore, $cm)) {
-                                $scoreHomeVal = $cm[1];
-                                $scoreAwayVal = $cm[2];
-                                $hasScorePick = true;
-                            }
-                        ?>
-                        <div class="market-block market-block-extra">
-                            <div class="market-label"><?= e(t('home.exact_score')) ?> <span class="pts-tag pts-3">+3</span></div>
-                            <div class="score-entry<?= $hasScorePick ? ' selected' : '' ?>"
-                                 data-market="<?= $midScore ?>"
-                                 data-max="<?= $scoreCustomMax ?>">
-                                <div class="score-entry-side">
-                                    <span class="score-entry-team" title="<?= e($m['equipe_home']) ?>"><?= e($m['equipe_home']) ?></span>
-                                    <div class="score-entry-control">
-                                        <button type="button"
-                                                class="score-step"
-                                                data-side="home"
-                                                data-delta="-1"
-                                                aria-label="<?= e(t('home.exact_score_minus')) ?>">−</button>
-                                        <input type="number"
-                                               class="score-entry-input score-entry-home"
-                                               inputmode="numeric"
-                                               min="0"
-                                               max="<?= $scoreCustomMax ?>"
-                                               step="1"
-                                               placeholder="0"
-                                               value="<?= e($scoreHomeVal) ?>"
-                                               aria-label="<?= e(t('home.exact_score_home')) ?>">
-                                        <button type="button"
-                                                class="score-step"
-                                                data-side="home"
-                                                data-delta="1"
-                                                aria-label="<?= e(t('home.exact_score_plus')) ?>">+</button>
-                                    </div>
-                                </div>
-                                <span class="score-entry-sep" aria-hidden="true">–</span>
-                                <div class="score-entry-side">
-                                    <span class="score-entry-team" title="<?= e($m['equipe_away']) ?>"><?= e($m['equipe_away']) ?></span>
-                                    <div class="score-entry-control">
-                                        <button type="button"
-                                                class="score-step"
-                                                data-side="away"
-                                                data-delta="-1"
-                                                aria-label="<?= e(t('home.exact_score_minus')) ?>">−</button>
-                                        <input type="number"
-                                               class="score-entry-input score-entry-away"
-                                               inputmode="numeric"
-                                               min="0"
-                                               max="<?= $scoreCustomMax ?>"
-                                               step="1"
-                                               placeholder="0"
-                                               value="<?= e($scoreAwayVal) ?>"
-                                               aria-label="<?= e(t('home.exact_score_away')) ?>">
-                                        <button type="button"
-                                                class="score-step"
-                                                data-side="away"
-                                                data-delta="1"
-                                                aria-label="<?= e(t('home.exact_score_plus')) ?>">+</button>
-                                    </div>
-                                </div>
-                                <button type="button"
-                                        class="score-entry-clear"
-                                        <?= $hasScorePick ? '' : 'hidden' ?>><?= e(t('home.exact_score_clear')) ?></button>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php if ($hasButeurMarket):
-                            $midButeur = (int) $marketButeur['id'];
-                            $choixButeur = $predictions[$midButeur]['reponse'] ?? null;
-                        ?>
-                        <div class="market-block market-block-extra market-block-buteur">
-                            <div class="market-label"><?= e(t('home.scorer')) ?> <span class="pts-tag pts-2">+2</span></div>
-                            <div class="scorer-grid" data-market="<?= $midButeur ?>">
-                                <?php foreach ($buteurOptions as $playerOpt):
-                                    $player = marketOptionLabel($playerOpt);
-                                ?>
-                                <button type="button"
-                                        class="scorer-btn<?= $choixButeur === $player ? ' selected' : '' ?>"
-                                        data-pick="<?= e($player) ?>"
-                                        title="<?= e($player) ?>"><?= e($player) ?></button>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-
-                        </div>
-                        <?php endif; ?>
-
-                        <?php endif; ?>
-                        </div>
-                        <div class="match-slip-edge match-slip-edge-bottom" aria-hidden="true"></div>
-                    </article>
-                    <?php endforeach; ?>
-                </section>
-                <?php endforeach; ?>
+                </div></div>
+            </section>
             <?php endif; ?>
+
+            <?php foreach (sportCategories() as $cat):
+                if (!$matchsByCategoryDisplay[$cat]) {
+                    continue;
+                }
+                $ui = sportCategoryUi($cat);
+            ?>
+            <section class="cat-sec" data-cat-section="<?= e($cat) ?>">
+                <?php foreach (groupMatchesByDay($matchsByCategoryDisplay[$cat]) as $day): ?>
+                <h3 class="day"><?php renderSportIcon($ui['icon']); ?> <?= e($day['label']) ?></h3>
+                <?php foreach ($day['groups'] as $comp => $list): ?>
+                <div class="slip">
+                    <div class="slip-head"><span><?= e(competitionLabel($comp)) ?></span><span class="slip-cols<?= matchHasDraw((string) $list[0]['sport']) ? '' : ' slip-cols--two' ?>" aria-hidden="true"><?= matchHasDraw((string) $list[0]['sport']) ? '<i>1</i><i>N</i><i>2</i>' : '<i>1</i><i>2</i>' ?></span></div>
+                    <div class="slip-body">
+                        <?php foreach ($list as $m) {
+                            renderMatchRow($m, $cat, $predictions, $userFavTeams, $user);
+                        } ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+                <?php endforeach; ?>
+            </section>
+            <?php endforeach; ?>
         </div>
 
         <?php renderTicketPanel($user, []); ?>
     </div>
-</div>
+</main>
 
 <script>
     window.PRONO_USER = <?= $user ? 'true' : 'false' ?>;
@@ -668,41 +328,6 @@ releaseSession();
             }
         });
     });
-})();
-
-(function () {
-    var panel = document.getElementById('sportCatPanel');
-    var sentinel = document.getElementById('sportCatSentinel');
-    var topbar = document.querySelector('.topbar');
-    if (!panel || !sentinel) return;
-
-    var observer = null;
-
-    function syncStickyTop() {
-        var h = topbar ? topbar.offsetHeight : 0;
-        document.documentElement.style.setProperty('--sport-cat-sticky-top', h + 'px');
-        return h;
-    }
-
-    function attachObserver() {
-        if (observer) {
-            observer.disconnect();
-        }
-        if (!('IntersectionObserver' in window)) {
-            return;
-        }
-        var topOffset = syncStickyTop();
-        observer = new IntersectionObserver(function (entries) {
-            panel.classList.toggle('is-stuck', !entries[0].isIntersecting);
-        }, {
-            threshold: 0,
-            rootMargin: '-' + topOffset + 'px 0px 0px 0px',
-        });
-        observer.observe(sentinel);
-    }
-
-    attachObserver();
-    window.addEventListener('resize', attachObserver);
 })();
 </script>
 <?php layoutFooter(); ?>

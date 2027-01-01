@@ -470,6 +470,8 @@ function passageAutomatique(PDO $pdo): array
         'rappels'    => static fn () => maybeSendDailyMatchReminders($pdo),
         'equipes'    => static fn () => maybeNotifyFavoriteTeamMatches($pdo),
     ];
+    // Nom abîmé à l'installation (schéma importé sans préciser l'encodage).
+    $pdo->exec("UPDATE communities SET nom = 'Générale' WHERE est_generale = 1 AND nom LIKE 'GÃ%'");
     $errors = [];
     foreach ($steps as $name => $step) {
         try {

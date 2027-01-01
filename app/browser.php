@@ -11,7 +11,7 @@ if (!defined('APP_BOOT')) {
 /** Attribut class pour la balise <html> (vide si rien de spécial). */
 function htmlUiClassAttr(): string
 {
-    $classes = [];
+    $classes = ['v2'];
 
     try {
         if (function_exists('siteThemeHtmlClass')) {

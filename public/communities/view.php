@@ -154,21 +154,16 @@ $community = decryptCommunityRow($stmt->fetch() ?: []);
 
 <?php layoutTopbar($user, 'communities'); ?>
 
-<div class="app-main">
+<main class="app-main">
     <?php layoutFlashes(); ?>
-    <h2 class="page-title">
-        <?= e(!empty($community['est_generale']) ? t('com.general_name') : $community['nom']) ?>
-        <?php if ($community['est_generale']): ?><span class="community-badge-generale"><?= e(t('com.general')) ?></span><?php endif; ?>
-    </h2>
-    <?php if ($isArchiveView): ?>
-        <p class="page-sub season-archive-label"><?= e(t('com.archive_label', ['date' => formatSeasonFin($viewSeason['fin'] ?? '')])) ?></p>
-    <?php elseif ($community['description']): ?>
-        <p class="page-sub"><?= e($community['description']) ?></p>
-    <?php endif; ?>
+    <?php renderPageHead(
+        !empty($community['est_generale']) ? t('com.general_name') : (string) $community['nom'],
+        $isArchiveView ? t('com.archive_label', ['date' => formatSeasonFin($viewSeason['fin'] ?? '')]) : (string) $community['description']
+    ); ?>
     <?php renderSeasonBanner($isArchiveView ? null : $activeSeason, 'community'); ?>
 
-    <div class="grid-2">
-        <div>
+    <div class="cols cols--com">
+        <div class="stack">
             <div class="panel panel-spaced">
                 <div class="panel-head panel-head-split">
                     <span><?php if ($activeSeason && !$isArchiveView): ?><?= e(t('com.ranking_season')) ?><?php else: ?><?= e(t('com.ranking')) ?><?php endif; ?></span>
@@ -196,30 +191,11 @@ $community = decryptCommunityRow($stmt->fetch() ?: []);
                 </div>
             </div>
 
-            <?php renderCommunityActivityFeed($activityFeed); ?>
-
             <?php if (!empty($lastRewards)): ?>
             <div class="panel panel-spaced">
                 <div class="panel-head"><?= e(t('com.recent_badges')) ?></div>
                 <div class="panel-body">
-                    <ul class="season-rewards-list">
-                        <?php foreach ($lastRewards as $reward): ?>
-                        <li class="season-reward-item">
-                            <?php renderSeasonRewardBadge($reward); ?>
-                            <span class="season-reward-meta">
-                                <strong><?= e($reward['community_name']) ?></strong>
-                                <span><?php
-                                    $streak = (int) ($reward['streak'] ?? 1);
-                                    if ($streak >= 2) {
-                                        echo e(t('season.streak_meta', ['n' => $streak]));
-                                    } else {
-                                        echo e(t('com.top_n', ['n' => (int) $reward['classement']]));
-                                    }
-                                ?></span>
-                            </span>
-                        </li>
-                        <?php endforeach; ?>
-                    </ul>
+                    <?php renderTrophies([], $lastRewards); ?>
                 </div>
             </div>
             <?php endif; ?>
@@ -281,6 +257,7 @@ $community = decryptCommunityRow($stmt->fetch() ?: []);
             <?php endif; ?>
         </div>
 
+        <div class="stack">
         <div class="panel chat-panel">
             <div class="panel-head"><?= e(t('com.chat_title')) ?></div>
             <div class="chat-messages" id="chatMessages"></div>
@@ -292,8 +269,10 @@ $community = decryptCommunityRow($stmt->fetch() ?: []);
                 </button>
             </form>
         </div>
+            <?php renderCommunityActivityFeed($activityFeed); ?>
+        </div>
     </div>
-</div>
+</main>
 
 <script>
     var COMMUNITY_ID = <?= (int) $communityId ?>;

@@ -47,19 +47,17 @@ $sent = listSentFriendRequests($pdo, $userId);
 
 <?php layoutTopbar($user, 'friends'); ?>
 
-<div class="app-main">
+<main class="app-main">
     <?php layoutFlashes(); ?>
 
-    <div class="friends-page">
-    <h2 class="page-title"><?= e(t('friends.title')) ?></h2>
-    <p class="page-sub">
-        <?= e(count($friends) > 1 ? t('friends.subtitle_plural', ['n' => count($friends)]) : t('friends.subtitle', ['n' => count($friends)])) ?>
-    </p>
+    <?php renderPageHead(t('friends.title'), count($friends) > 1 ? t('friends.subtitle_plural', ['n' => count($friends)]) : t('friends.subtitle', ['n' => count($friends)])); ?>
 
+    <div class="cols cols--side">
+    <aside class="stack">
     <div class="panel panel-spaced friends-add-panel" id="add-friend">
         <div class="panel-head"><?= e(t('friends.add')) ?></div>
         <div class="panel-body">
-            <p class="settings-hint"><?= e(t('friends.hint')) ?></p>
+            <p class="hint"><?= e(t('friends.hint')) ?></p>
             <form method="post" class="friend-add-form">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="add">
@@ -104,6 +102,7 @@ $sent = listSentFriendRequests($pdo, $userId);
     </div>
     <?php endif; ?>
 
+    </aside>
     <div class="panel friends-list-panel">
         <div class="panel-head"><?= e(t('friends.list_title')) ?></div>
         <div class="panel-body friends-list">
@@ -154,7 +153,7 @@ $sent = listSentFriendRequests($pdo, $userId);
         </div>
     </div>
     </div>
-</div>
+</main>
 
 <?php layoutFooter(); ?>
 </body>

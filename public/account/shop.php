@@ -90,37 +90,24 @@ $previewPseudo = userDisplayName($user);
 
 <?php layoutTopbar($user, 'shop'); ?>
 
-<div class="app-main app-main--espace">
+<main class="app-main">
     <?php layoutFlashes(); ?>
 
-    <header class="dash-head">
-        <div class="dash-id">
-            <div class="dash-id-photo">
-                <?php renderUserAvatar($user['pseudo'], 'lg', $user['avatar_url'] ?? null); ?>
-            </div>
-            <div class="dash-id-copy">
-                <h1 class="page-title dash-id-title"><?= e(t('shop.title')) ?></h1>
-                <p class="page-sub dash-id-sub"><?= e(t('shop.lead')) ?></p>
-            </div>
+    <header class="phead phead--split">
+        <div>
+            <h1 class="phead-title"><?= e(t('shop.title')) ?></h1>
+            <p class="phead-sub"><?= e(t('shop.lead')) ?></p>
+        </div>
+        <div class="wallet" title="<?= e(t('shop.lock_hint')) ?>">
+            <span><?= e(t('shop.wallet')) ?></span>
+            <strong><?= (int) $balance ?> <small><?= e(t('common.pts')) ?></small></strong>
+            <?php if ($seasonPoints > 0 && $seasonLabel !== ''): ?>
+                <em><?= e(t('shop.pending', ['n' => $seasonPoints, 'when' => $seasonLabel])) ?></em>
+            <?php elseif ($seasonLabel !== ''): ?>
+                <em><?= e(t('shop.pending_zero', ['when' => $seasonLabel])) ?></em>
+            <?php endif; ?>
         </div>
     </header>
-
-    <section class="shop-wallet" aria-label="<?= e(t('shop.wallet')) ?>">
-        <div class="shop-wallet-main">
-            <span class="shop-wallet-lbl"><?= e(t('shop.wallet')) ?></span>
-            <span class="shop-wallet-val"><?= (int) $balance ?> <small><?= e(t('common.pts')) ?></small></span>
-        </div>
-        <div class="shop-wallet-meta">
-            <p>
-                <?= e(t('shop.lock_hint')) ?>
-                <?php if ($seasonPoints > 0 && $seasonLabel !== ''): ?>
-                    <strong><?= e(t('shop.pending', ['n' => $seasonPoints, 'when' => $seasonLabel])) ?></strong>
-                <?php elseif ($seasonLabel !== ''): ?>
-                    <?= e(t('shop.pending_zero', ['when' => $seasonLabel])) ?>
-                <?php endif; ?>
-            </p>
-        </div>
-    </section>
 
     <section class="shop-look" id="look" aria-label="<?= e(t('shop.look')) ?>">
         <div class="shop-look-head">
@@ -257,7 +244,7 @@ $previewPseudo = userDisplayName($user);
         </article>
         <?php endforeach; ?>
     </div>
-</div>
+</main>
 
 <?php layoutFooter(); ?>
 </body>

@@ -70,6 +70,9 @@ function adminLayoutStart(string $title, string $active = 'dashboard'): void
     </header>
     <div class="ops-layout">
         <aside class="ops-sidebar" aria-label="Menu admin">
+            <details class="ops-menu" open>
+            <summary><i class="fa-solid fa-bars" aria-hidden="true"></i> Menu <span><?= e($title) ?></span></summary>
+            <script>if (window.innerWidth <= 900) document.querySelector('.ops-menu').removeAttribute('open');</script>
             <?php foreach ($navGroups as $group): ?>
                 <div class="ops-nav-group">
                     <div class="ops-nav-group-label"><?= e($group['label']) ?></div>
@@ -83,6 +86,7 @@ function adminLayoutStart(string $title, string $active = 'dashboard'): void
                 <a class="ops-nav-link" href="<?= e(url('index.php')) ?>" target="_blank" rel="noopener">Ouvrir le site</a>
                 <a class="ops-nav-link" href="<?= e(url('admin/logout.php')) ?>">Déconnexion</a>
             </div>
+            </details>
         </aside>
         <main class="ops-main">
             <h1 class="ops-title"><?= e($title) ?></h1>
@@ -105,6 +109,15 @@ function adminLayoutEnd(): void
         <a href="<?= e(url('index.php')) ?>" target="_blank" rel="noopener">Site public</a>
     </footer>
 </div>
+<script>
+/* Sur téléphone, chaque ligne de tableau devient une fiche : on y recopie le titre des colonnes. */
+document.querySelectorAll('.ops-table').forEach(function (table) {
+    var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+    table.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i]) td.setAttribute('data-l', heads[i]); });
+    });
+});
+</script>
 </body>
 </html>
     <?php

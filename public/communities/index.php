@@ -80,25 +80,21 @@ $mesCommunautes = array_map(function (array $row): array {
 
 <?php layoutTopbar($user, 'communities'); ?>
 
-<div class="app-main">
+<main class="app-main">
     <?php layoutFlashes(); ?>
     <?php if ($erreur): ?><div class="alert alert-error"><?= e($erreur) ?></div><?php endif; ?>
 
-    <h2 class="page-title"><?= e(t('com.title')) ?></h2>
+    <?php renderPageHead(t('com.title')); ?>
 
-    <div class="grid-2">
+    <div class="cols">
         <div class="panel">
             <div class="panel-head"><?= e(t('com.mine')) ?></div>
-            <div class="panel-body">
+            <div class="panel-body panel-body--flush">
+                <ul class="lines">
                 <?php foreach ($mesCommunautes as $c): ?>
-                    <a href="<?= e(url('communities/view.php?id=' . (int) $c['id'])) ?>" class="community-card">
-                        <div>
-                            <div class="cc-name"><?= e(!empty($c['est_generale']) ? t('com.general_name') : $c['nom']) ?><?php if ($c['est_generale']): ?><span class="community-badge-generale"><?= e(t('com.general')) ?></span><?php endif; ?></div>
-                            <div class="cc-meta"><?= e(t('com.members_paren', ['n' => (int) $c['nb_membres']])) ?></div>
-                        </div>
-                        <i class="fa-solid fa-chevron-right" style="color:var(--muted);"></i>
-                    </a>
+                    <li><a href="<?= e(url('communities/view.php?id=' . (int) $c['id'])) ?>"><strong><?= e(!empty($c['est_generale']) ? t('com.general_name') : $c['nom']) ?></strong><span><?= e(t('com.members_paren', ['n' => (int) $c['nb_membres']])) ?></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
                 <?php endforeach; ?>
+                </ul>
             </div>
         </div>
 
@@ -109,8 +105,8 @@ $mesCommunautes = array_map(function (array $row): array {
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="creer_communaute">
                     <div class="field-group">
-                        <label class="field-label"><?= e(t('com.name')) ?></label>
-                        <input type="text" name="nom" class="field-input" required minlength="3" maxlength="60" placeholder="<?= e(t('com.name_placeholder')) ?>">
+                        <label class="field-label" for="comNom"><?= e(t('com.name')) ?></label>
+                        <input type="text" name="nom" id="comNom" class="field-input" required minlength="3" maxlength="60" placeholder="<?= e(t('com.name_placeholder')) ?>">
                     </div>
                     <div class="field-group">
                         <label class="field-label"><?= e(t('com.desc_optional')) ?></label>
@@ -121,7 +117,7 @@ $mesCommunautes = array_map(function (array $row): array {
             </div>
         </div>
     </div>
-</div>
+</main>
 
 <?php layoutFooter(); ?>
 </body>

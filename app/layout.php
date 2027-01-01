@@ -69,6 +69,7 @@ function layoutHead(string $title, bool $withIcons = true, array $seo = []): voi
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
     <?php endif; ?>
     <link href="<?= e(assetUrl('assets/css/style.css')) ?>" rel="stylesheet">
+    <link href="<?= e(assetUrl('assets/css/refonte.css')) ?>" rel="stylesheet">
     <?php
     if (function_exists('layoutAdsenseLoader')) {
         layoutAdsenseLoader();
@@ -173,93 +174,73 @@ function layoutTopbar(?array $user, string $active = ''): void
     <?php if (function_exists('renderSiteEventBanner')) {
         renderSiteEventBanner();
     } ?>
-    <div class="topbar">
-        <div class="topbar-inner">
-            <div class="topbar-side topbar-side-left">
-                <?php if ($user): ?>
-                    <button type="button" class="pill-points pill-points-btn" id="pointsHelpBtn" aria-haspopup="dialog" aria-controls="pointsHelpModal" title="<?= $seasonLabel !== '' ? e(t('nav.season_pts')) . ' · ' . e($seasonLabel) . ' · ' : '' ?><?= e(t('nav.total_pts', ['n' => (int) $user['points_totaux']])) ?>">
-                        <i class="fa-solid fa-coins"></i> <?= $seasonPoints ?> <?= e(t('common.pts')) ?>
-                    </button>
-                    <div class="topbar-announce" id="announceWrap">
-                    <button type="button"
-                            class="topbar-announce-btn<?= $annUnread > 0 ? ' has-unread' : '' ?>"
-                            id="announceBtn"
-                            aria-haspopup="dialog"
-                            aria-expanded="false"
-                            aria-controls="announcePanel"
-                            aria-label="<?= e(t('announce.aria')) ?>"
-                            title="<?= e(t('announce.aria')) ?>">
-                        <i class="fa-solid fa-microphone" aria-hidden="true"></i>
-                        <span class="topbar-announce-dot" id="announceBadge"<?= $annUnread > 0 ? '' : ' hidden' ?> aria-hidden="true"></span>
-                    </button>
-                    <div class="announce-panel" id="announcePanel" role="dialog" aria-labelledby="announceListTitle" hidden>
-                        <span class="announce-panel-caret" aria-hidden="true"></span>
-                        <div class="announce-panel-inner">
-                            <div class="announce-panel-head">
-                                <h2 class="announce-list-title" id="announceListTitle"><?= e(t('announce.aria')) ?></h2>
-                                <button type="button" class="announce-panel-close" id="announceClose" aria-label="<?= e(t('common.close')) ?>">&times;</button>
-                            </div>
-                            <div class="announce-list" id="announceList"></div>
-                            <p class="announce-empty" id="announceEmpty" hidden><?= e(t('announce.empty')) ?></p>
-                        </div>
-                    </div>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <div class="topbar-center">
-                <a href="<?= e(url('index.php')) ?>" class="topbar-brand"><?php renderBrandMark(); ?></a>
-            </div>
-
-            <div class="topbar-fold" id="topbarFold">
-                <button type="button" class="topbar-menu-btn" id="topbarMenuBtn" aria-expanded="false" aria-controls="topbarFoldBody">
+    <header class="topbar">
+        <div class="wrap bar">
+            <a href="<?= e(url('index.php')) ?>" class="topbar-brand"><?php renderBrandMark(); ?></a>
+            <div class="bar-fold" id="topbarFold">
+                <button type="button" class="bar-burger" id="topbarMenuBtn" aria-expanded="false" aria-controls="topbarFoldBody" aria-label="<?= e(t('nav.menu')) ?>">
                     <i class="fa-solid fa-bars" aria-hidden="true"></i>
-                    <span class="topbar-menu-text"><?= e(t('nav.menu')) ?></span>
                 </button>
-                <div class="topbar-fold-body" id="topbarFoldBody">
-                    <div class="topbar-tools">
-                        <?php layoutLangSwitcher(); ?>
-                        <?php if ($user): ?>
-                            <span class="topbar-user">
-                                <?php renderUserAvatar($user['pseudo'], 'sm', $user['avatar_url'] ?? null); ?>
-                                <?php if (function_exists('renderCosmeticPseudo')): ?>
-                                    <?php renderCosmeticPseudo(userDisplayName($user), $user['equipped_name'] ?? null); ?>
-                                <?php else: ?>
-                                    <?= e($user['pseudo']) ?>
-                                <?php endif; ?>
-                                <?php if (isSiteAdminUser((int) $user['id'])): ?>
-                                    <?= adminBadgeHtml() ?>
-                                <?php endif; ?>
-                            </span>
-                            <a href="<?= e(url('auth/logout.php')) ?>" class="btn btn-ghost btn-sm"><?= e(t('nav.logout')) ?></a>
-                        <?php else: ?>
-                            <a href="<?= e(url('auth/login.php')) ?>" class="btn btn-ghost btn-sm"><?= e(t('nav.login')) ?></a>
-                            <a href="<?= e(url('auth/register.php')) ?>" class="btn btn-primary btn-sm"><?= e(t('nav.register')) ?></a>
-                        <?php endif; ?>
-                    </div>
-                    <nav class="topbar-nav">
+                <div class="bar-panel" id="topbarFoldBody">
+                    <nav class="bar-nav">
                         <a href="<?= e(url('index.php')) ?>" class="nav-link<?= $active === 'matchs' ? ' active' : '' ?>"><?= e(t('nav.matches')) ?></a>
                         <?php if ($user): ?>
-                            <a href="<?= e(url('account/dashboard.php')) ?>" class="nav-link nav-link-badge-wrap<?= $active === 'dashboard' ? ' active' : '' ?>">
-                                <?= e(t('nav.dashboard')) ?>
-                                <?php if ($unseenResults > 0): ?>
-                                    <span class="nav-badge" title="<?= e($unseenResults > 1 ? t('nav.new_results_plural', ['n' => $unseenResults]) : t('nav.new_results', ['n' => $unseenResults])) ?>"><?= $unseenResults > 9 ? '9+' : (int) $unseenResults ?></span>
-                                <?php endif; ?>
-                            </a>
+                            <a href="<?= e(url('account/dashboard.php')) ?>" class="nav-link<?= $active === 'dashboard' ? ' active' : '' ?>"><?= e(t('nav.dashboard')) ?><?php if ($unseenResults > 0): ?> <span class="nav-badge" title="<?= e($unseenResults > 1 ? t('nav.new_results_plural', ['n' => $unseenResults]) : t('nav.new_results', ['n' => $unseenResults])) ?>"><?= $unseenResults > 9 ? '9+' : (int) $unseenResults ?></span><?php endif; ?></a>
                             <a href="<?= e(url('account/friends.php')) ?>" class="nav-link<?= $active === 'friends' ? ' active' : '' ?>"><?= e(t('nav.friends')) ?></a>
                             <a href="<?= e(url('communities/index.php')) ?>" class="nav-link<?= $active === 'communities' ? ' active' : '' ?>"><?= e(t('nav.communities')) ?></a>
                             <a href="<?= e(url('account/shop.php')) ?>" class="nav-link<?= $active === 'shop' ? ' active' : '' ?>"><?= e(t('nav.shop')) ?></a>
                         <?php else: ?>
-                            <a href="<?= e(url('legal/comment-ca-marche.php')) ?>" class="nav-link"><?= e(t('nav.howto')) ?></a>
+                            <a href="<?= e(url('legal/comment-ca-marche.php')) ?>" class="nav-link<?= $active === 'howto' ? ' active' : '' ?>"><?= e(t('nav.howto')) ?></a>
                         <?php endif; ?>
                         <?php if (CASINO_URL !== ''): ?>
                             <a href="<?= e(CASINO_URL) ?>/" class="nav-link nav-link-casino" title="<?= e(t('nav.casino_title')) ?>"><?= e(t('nav.casino')) ?> <small>18+</small></a>
                         <?php endif; ?>
                     </nav>
+                    <div class="bar-end">
+                        <?php layoutLangSwitcher(); ?>
+                        <?php if ($user): ?>
+                            <a href="<?= e(url('auth/logout.php')) ?>" class="bar-out" title="<?= e(t('nav.logout')) ?>"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span><?= e(t('nav.logout')) ?></span></a>
+                        <?php else: ?>
+                            <a href="<?= e(url('auth/login.php')) ?>" class="btn btn-ghost btn-sm"><?= e(t('nav.login')) ?></a>
+                            <a href="<?= e(url('auth/register.php')) ?>" class="btn btn-accent btn-sm"><?= e(t('nav.register')) ?></a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
+            <?php if ($user): ?>
+            <div class="bar-me">
+                <button type="button" class="pill-points pill-points-btn" id="pointsHelpBtn" aria-haspopup="dialog" aria-controls="pointsHelpModal" title="<?= $seasonLabel !== '' ? e(t('nav.season_pts')) . ' · ' . e($seasonLabel) . ' · ' : '' ?><?= e(t('nav.total_pts', ['n' => (int) $user['points_totaux']])) ?>">
+                    <i class="fa-solid fa-coins" aria-hidden="true"></i> <?= $seasonPoints ?> <?= e(t('common.pts')) ?>
+                </button>
+                <div class="topbar-announce" id="announceWrap">
+                <button type="button"
+                        class="topbar-announce-btn<?= $annUnread > 0 ? ' has-unread' : '' ?>"
+                        id="announceBtn"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="announcePanel"
+                        aria-label="<?= e(t('announce.aria')) ?>"
+                        title="<?= e(t('announce.aria')) ?>">
+                    <i class="fa-solid fa-microphone" aria-hidden="true"></i>
+                    <span class="topbar-announce-dot" id="announceBadge"<?= $annUnread > 0 ? '' : ' hidden' ?> aria-hidden="true"></span>
+                </button>
+                <div class="announce-panel" id="announcePanel" role="dialog" aria-labelledby="announceListTitle" hidden>
+                    <span class="announce-panel-caret" aria-hidden="true"></span>
+                    <div class="announce-panel-inner">
+                        <div class="announce-panel-head">
+                            <h2 class="announce-list-title" id="announceListTitle"><?= e(t('announce.aria')) ?></h2>
+                            <button type="button" class="announce-panel-close" id="announceClose" aria-label="<?= e(t('common.close')) ?>">&times;</button>
+                        </div>
+                        <div class="announce-list" id="announceList"></div>
+                        <p class="announce-empty" id="announceEmpty" hidden><?= e(t('announce.empty')) ?></p>
+                    </div>
+                </div>
+                </div>
+                <a class="bar-avatar" href="<?= e(url('account/dashboard.php')) ?>" title="<?= e(userDisplayName($user)) ?>"><?php renderUserAvatar($user['pseudo'], 'sm', $user['avatar_url'] ?? null); ?></a>
+            </div>
+            <?php endif; ?>
         </div>
-    </div>
+    </header>
     <script>
     (function () {
         var fold = document.getElementById('topbarFold');
@@ -358,7 +339,7 @@ function layoutFooter(): void
 {
     ?>
     <footer class="site-footer">
-        <div class="site-footer-inner">
+        <div class="wrap foot">
             <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?></span>
             <nav class="site-footer-nav">
                 <a href="<?= e(url('legal/comment-ca-marche.php')) ?>"><?= e(t('nav.howto')) ?></a>
@@ -367,6 +348,9 @@ function layoutFooter(): void
                 <a href="<?= e(url('legal/cgu.php')) ?>"><?= e(t('common.cgu')) ?></a>
                 <a href="<?= e(url('legal/confidentialite.php')) ?>"><?= e(t('common.privacy')) ?></a>
                 <a href="<?= e(url('legal/mentions-legales.php')) ?>"><?= e(t('common.mentions')) ?></a>
+                <?php if (CASINO_URL !== ''): ?>
+                <a href="<?= e(CASINO_URL) ?>/" title="<?= e(t('nav.casino_title')) ?>"><?= e(t('nav.casino')) ?></a>
+                <?php endif; ?>
                 <?php if (function_exists('adsenseConfigured') && adsenseConfigured()): ?>
                 <a href="<?= e(url('legal/confidentialite.php')) ?>#cookies" data-cookie-settings><?= e(t('common.cookies')) ?></a>
                 <?php endif; ?>

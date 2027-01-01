@@ -156,7 +156,7 @@ SQL
     mv "$SITE/.env.neuf" "$SITE/.env"
 else echo "Réglages existants conservés."; fi
 if [ -z "$("${M[@]}" -N -e "SHOW TABLES FROM $BASE LIKE 'users'")" ]; then
-    grep -vE '^(CREATE DATABASE|USE )' site/schema.sql | "${M[@]}" "$BASE"; echo "Base $BASE créée, vide."
+    grep -vE '^(CREATE DATABASE|USE )' site/schema.sql | "${M[@]}" --default-character-set=utf8mb4 "$BASE"; echo "Base $BASE créée, vide."
 else echo "Base $BASE conservée."; fi
 umask 022
 

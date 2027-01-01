@@ -159,12 +159,12 @@ $statusClass = static function (array $ev): string {
 adminLayoutStart('Événements', 'events');
 ?>
 <div class="ops-events">
-    <div class="ops-events-status">
+    <div class="ops-events-now">
         <div class="ops-panel ops-events-status-card">
             <div class="ops-panel-head">En cours</div>
             <div class="ops-panel-body">
                 <?php if ($active === []): ?>
-                    <p class="ops-muted" style="margin:0">Aucun événement live.</p>
+                    <p class="ops-muted" style="margin:0">Aucun événement en cours.</p>
                 <?php else: ?>
                     <ul class="ops-events-live-list">
                         <?php foreach ($active as $ev): ?>

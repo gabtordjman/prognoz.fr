@@ -13,7 +13,7 @@ $catalog = guideCatalog();
 <body>
 <?php layoutTopbar($user); ?>
 
-<main class="app-main app-main-wide legal-page">
+<main class="app-main legal-page">
     <h1 class="page-title"><?= e(t('guide.hub.title')) ?></h1>
     <p class="page-sub"><?= e(t('guide.hub.lead')) ?></p>
     <?php guideCrossNav('hub'); ?>
