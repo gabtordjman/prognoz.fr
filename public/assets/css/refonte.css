@@ -363,6 +363,7 @@ html.v2 body > .site-footer { margin-top: auto; }
 
 /* Pseudos lumineux : lisibles sur le papier aussi */
 .v2 :is(.panel, .slip, .ticket-slip) .cos-name--neon { background-image: linear-gradient(90deg, #0c7a3c, #8a6a10, #0c7a3c); filter: none; }
+.v2 :is(.panel, .slip, .ticket-slip) .cos-name--root { background-image: linear-gradient(90deg, #06702f, #4d7a12, #006b2c, #0c8a4a, #06702f); filter: none; }
 .v2 :is(.panel, .slip, .ticket-slip) .cos-name--thunder { background-image: linear-gradient(90deg, #1d5f80, #7a6a2a, #1d5f80); filter: none; }
 
 /* Textes longs (guides, mentions) */
