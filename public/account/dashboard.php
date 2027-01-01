@@ -51,10 +51,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error_log('Prognoz avatar upload: ' . $e->getMessage());
         flash('error', t('avatar.err.generic'));
     }
-    header('Location: ' . url('account/dashboard.php'));
+    header('Location: ' . url('account/dashboard.php?vue=profil'));
     exit;
 }
 
+$vue = in_array($_GET['vue'] ?? '', ['pronos', 'profil'], true) ? (string) $_GET['vue'] : 'resume';
 $user = currentUser($pdo);
 $userId = (int) $user['id'];
 $hasAvatar = avatarPublicUrl($user['avatar_url'] ?? null) !== null;
@@ -78,9 +79,10 @@ $pronosAwaitingResult = countUserAwaitingResultPredictions($pdo, $userId);
 $savedTicketRows = getUserTicket($pdo, $userId);
 $savedTicketItems = array_map('ticketItemToArray', $savedTicketRows);
 $savedTicketGain = 0;
-foreach ($savedTicketItems as $item) {
-    $savedTicketGain += (int) $item['points'];
-}
+$openTickets = getUserTickets($pdo, $userId, true);
+$doneTickets = getUserTickets($pdo, $userId, false, 15);
+$openSimples = array_values(array_filter($savedTicketItems, static fn ($i) => empty($i['ticket_id'])));
+$savedTicketGain = array_sum(array_column($openTickets, 'points_max')) + array_sum(array_column($openSimples, 'points'));
 
 $stats = getUserPredictionStats($pdo, $userId);
 $history = getUserPredictionHistory($pdo, $userId, 20);
@@ -117,173 +119,104 @@ $siteThemes = siteThemeCatalog();
 
 <?php layoutTopbar($user, 'dashboard'); ?>
 
-<div class="app-main app-main--espace">
+<main class="app-main">
     <?php layoutFlashes(); ?>
+    <?php renderEspaceHead($pdo, $user, $vue); ?>
 
-    <header class="dash-head">
-        <div class="dash-id">
-            <div class="dash-id-photo">
-                <?php renderUserAvatar($user['pseudo'], 'lg', $user['avatar_url'] ?? null); ?>
-                <form method="post" enctype="multipart/form-data" class="dash-avatar-form">
+    <?php if ($vue === 'resume'): ?>
+    <?php renderTiles([
+        [(int) $seasonPoints, t('dash.season'), '', t('dash.season_hint')],
+        [(int) $user['serie_en_cours'], t('dash.streak_now')],
+        [$stats['total'] > 0 ? (int) $stats['rate'] . ' %' : '–', t('dash.rate')],
+        [(int) $stats['wins'] . ' / ' . (int) $stats['total'], t('dash.wins')],
+        [(int) $user['points_totaux'], t('dash.points'), '', t('dash.points_hint')],
+        [(int) $shopPts, t('shop.wallet'), url('account/shop.php'), t('shop.lock_hint')],
+    ]); ?>
+
+    <?php renderOnboardingChecklist($pdo, $user); ?>
+
+    <div class="cols">
+        <section class="panel">
+            <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($openSimples || $openTickets): ?><a href="<?= e(url('account/dashboard.php?vue=pronos')) ?>"><?= e(t('ui.see_all')) ?></a><?php endif; ?></div>
+            <div class="panel-body panel-body--flush">
+                <?php if ($openSimples || $openTickets): ?>
+                    <?php renderTicketCards(array_slice($openTickets, 0, 2)); ?>
+                    <?php if ($openSimples) { renderOpenPronos($openSimples, $openTickets ? 4 : 6); } ?>
+                <?php else: ?>
+                    <p class="empty-msg"><?= e(t('ticket.none_pending')) ?><br><a class="btn btn-primary btn-sm" href="<?= e(url('index.php')) ?>"><?= e(t('ticket.bet_today')) ?></a></p>
+                <?php endif; ?>
+            </div>
+        </section>
+        <div class="stack">
+            <?php renderSeasonBanner($activeSeason, 'dashboard'); ?>
+            <section class="panel">
+                <div class="panel-head head-split"><span><?= e(t('com.mine')) ?></span><a href="<?= e(url('communities/index.php')) ?>"><?= e(t('ui.see_all')) ?></a></div>
+                <div class="panel-body panel-body--flush">
+                    <ul class="lines">
+                        <?php foreach ($communautes as $c): ?>
+                        <li><a href="<?= e(url('communities/view.php?id=' . (int) $c['id'])) ?>"><strong><?= e(!empty($c['est_generale']) ? t('com.general_name') : $c['nom']) ?></strong><span><?= e(t('com.members_paren', ['n' => (int) $c['nb_membres']])) ?></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><?= e(t('dash.season_badges')) ?></div>
+                <div class="panel-body"><?php renderTrophies($milestoneBadges, $seasonRewards); ?></div>
+            </section>
+        </div>
+    </div>
+
+    <?php elseif ($vue === 'pronos'): ?>
+    <section class="panel">
+        <div class="panel-head head-split"><span><?= e(t('espace.open')) ?></span><?php if ($openSimples || $openTickets): ?><span class="head-note"><?= e(t('espace.gain', ['n' => $savedTicketGain])) ?></span><?php endif; ?></div>
+        <div class="panel-body panel-body--flush">
+            <?php if ($openSimples || $openTickets): ?>
+                <?php renderTicketCards($openTickets); ?>
+                <?php if ($openSimples) { renderOpenPronos($openSimples); } ?>
+            <?php else: ?>
+                <p class="empty-msg"><?= e(t('ticket.none_pending')) ?><br><a class="btn btn-primary btn-sm" href="<?= e(url('index.php')) ?>"><?= e(t('ticket.bet_today')) ?></a></p>
+            <?php endif; ?>
+        </div>
+    </section>
+    <section class="panel">
+        <div class="panel-head"><?= e(t('espace.done')) ?></div>
+        <div class="panel-body panel-body--flush">
+            <?php if ($history || $doneTickets): ?>
+                <?php renderPronoHistory($history, $doneTickets); ?>
+            <?php else: ?>
+                <p class="empty-msg"><?= e(t('espace.none_done')) ?></p>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <?php else: ?>
+    <div class="cols cols--side">
+        <section class="panel look">
+            <div class="panel-head"><?= e(t('espace.photo')) ?></div>
+            <div class="panel-body look-body">
+                <div class="look-stage"><?php renderKitPlayer($user, userKitJersey($user, shopOwnedIds($pdo, $userId))); ?></div>
+                <?php renderKitButtonAndDialog($user); ?>
+                <form method="post" enctype="multipart/form-data">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="upload_avatar">
-                    <label class="dash-avatar-cam" title="<?= e($hasAvatar ? t('avatar.change') : t('avatar.add')) ?>">
-                        <i class="fa-solid fa-camera" aria-hidden="true"></i>
-                        <span class="sr-only"><?= e($hasAvatar ? t('avatar.change') : t('avatar.add')) ?></span>
+                    <label class="btn btn-ghost btn-sm look-file"><i class="fa-solid fa-camera" aria-hidden="true"></i> <?= e($hasAvatar ? t('avatar.change') : t('avatar.add')) ?>
                         <input type="file" id="dashAvatarPick" name="avatar" accept="image/jpeg,image/png,image/webp" required class="dash-avatar-input">
                     </label>
                 </form>
                 <?php if ($hasAvatar): ?>
-                <form method="post" class="dash-avatar-remove-form" onsubmit="return confirm(<?= json_encode(t('avatar.remove_confirm'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS) ?>);">
+                <form method="post" onsubmit="return confirm(<?= json_encode(t('avatar.remove_confirm'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS) ?>);">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="remove_avatar">
-                    <button type="submit" class="dash-avatar-remove" title="<?= e(t('avatar.remove')) ?>">
-                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        <span class="sr-only"><?= e(t('avatar.remove')) ?></span>
-                    </button>
+                    <button type="submit" class="btn btn-ghost btn-sm"><i class="fa-solid fa-xmark" aria-hidden="true"></i> <?= e(t('avatar.remove')) ?></button>
                 </form>
                 <?php endif; ?>
             </div>
-            <div class="dash-id-copy">
-                <h2 class="page-title dash-id-title">
-                    <?php renderCosmeticHello(userDisplayName($user), shopEquippedName($user)); ?>
-                </h2>
-                <p class="page-sub dash-id-sub">
-                    <?= e($pronosEnCours === 1
-                        ? t('dash.sub_pending_one', ['n' => $pronosEnCours])
-                        : t('dash.sub_pending_other', ['n' => $pronosEnCours])) ?>
-                    <?php if ($pronosAwaitingResult > 0): ?>
-                        · <?= e($pronosAwaitingResult === 1
-                            ? t('dash.sub_awaiting_one', ['n' => $pronosAwaitingResult])
-                            : t('dash.sub_awaiting_other', ['n' => $pronosAwaitingResult])) ?>
-                    <?php endif; ?>
-                </p>
-                <?php
-                $favLbl = userFavoriteSportLabel($user['sport_favori'] ?? null);
-                $bioTxt = trim((string) ($user['bio'] ?? ''));
-                if ($favLbl !== '' || $bioTxt !== ''):
-                ?>
-                <p class="dash-id-bio">
-                    <?php if ($favLbl !== ''): ?>
-                        <span class="dash-fav-sport"><?= e($favLbl) ?></span>
-                    <?php endif; ?>
-                    <?php if ($bioTxt !== ''): ?>
-                        <?= $favLbl !== '' ? ' · ' : '' ?><?= e($bioTxt) ?>
-                    <?php endif; ?>
-                </p>
-                <?php endif; ?>
-            </div>
-        </div>
-        <nav class="dash-links" aria-label="<?= e(t('dash.title')) ?>">
-            <a href="<?= e(url('index.php')) ?>" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-futbol" aria-hidden="true"></i> <?= e(t('nav.matches')) ?>
-            </a>
-            <a href="<?= e(url('account/friends.php')) ?>" class="btn btn-ghost btn-sm">
-                <i class="fa-solid fa-user-group" aria-hidden="true"></i> <?= e(t('dash.my_friends')) ?>
-            </a>
-            <a href="<?= e(userProfileUrl($userId)) ?>" class="btn btn-ghost btn-sm">
-                <i class="fa-solid fa-id-card" aria-hidden="true"></i> <?= e(t('dash.profile')) ?>
-            </a>
-            <a href="<?= e(url('account/settings.php')) ?>" class="btn btn-ghost btn-sm">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i> <?= e(t('dash.settings')) ?>
-            </a>
-            <a href="<?= e(url('account/shop.php#look')) ?>" class="btn btn-ghost btn-sm">
-                <i class="fa-solid fa-store" aria-hidden="true"></i> <?= e(t('nav.shop')) ?>
-            </a>
-            <?php renderKitButtonAndDialog($user); ?>
-        </nav>
-    </header>
-
-    <div class="panel panel-spaced">
-        <div class="panel-head"><?= e(t('settings.theme_head')) ?></div>
-        <div class="panel-body">
-            <p class="settings-hint"><?= e(t('settings.theme_hint')) ?></p>
-            <form method="post" class="theme-picker-form">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="set_ui_theme">
-                <div class="theme-picker" role="radiogroup" aria-label="<?= e(t('settings.theme_head')) ?>">
-                    <?php foreach ($siteThemes as $theme): ?>
-                        <?php
-                        $tid = (string) $theme['id'];
-                        $checked = $tid === $currentSiteTheme;
-                        ?>
-                        <label class="theme-picker-card theme-picker-card--<?= e($tid) ?><?= $checked ? ' is-active' : '' ?>">
-                            <input type="radio" name="theme" value="<?= e($tid) ?>"<?= $checked ? ' checked' : '' ?>>
-                            <span class="theme-picker-preview" aria-hidden="true">
-                                <span class="theme-picker-motif"></span>
-                            </span>
-                            <span class="theme-picker-copy">
-                                <strong class="theme-picker-name"><?= e(t($theme['name_key'])) ?></strong>
-                                <span class="theme-picker-desc"><?= e(t($theme['desc_key'])) ?></span>
-                            </span>
-                        </label>
-                    <?php endforeach; ?>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm theme-picker-submit">
-                    <i class="fa-solid fa-palette" aria-hidden="true"></i>
-                    <?= e(t('settings.theme_save')) ?>
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <section class="panel dash-stats-panel" aria-label="<?= e(t('dash.title')) ?>">
-        <div class="dash-stats">
-            <a class="dash-stat" href="<?= e(url('index.php')) ?>" title="<?= e(t('dash.pending_hint')) ?>">
-                <span class="dash-stat-val"><?= (int) $pronosEnCours ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.pending')) ?></span>
-            </a>
-            <div class="dash-stat" title="<?= e(t('dash.season_hint')) ?>">
-                <span class="dash-stat-val"><?= (int) $seasonPoints ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.season')) ?></span>
-            </div>
-            <div class="dash-stat" title="<?= e(t('dash.points_hint')) ?>">
-                <span class="dash-stat-val"><?= (int) $user['points_totaux'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.points')) ?></span>
-            </div>
-            <a class="dash-stat" href="<?= e(url('account/shop.php')) ?>" title="<?= e(t('shop.lock_hint')) ?>">
-                <span class="dash-stat-val"><?= (int) $shopPts ?></span>
-                <span class="dash-stat-lbl"><?= e(t('shop.wallet')) ?></span>
-            </a>
-            <a class="dash-stat" href="<?= e(url('account/friends.php')) ?>">
-                <span class="dash-stat-val"><?= (int) $friendCount ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.my_friends')) ?></span>
-            </a>
-            <a class="dash-stat" href="<?= e(url('communities/index.php')) ?>">
-                <span class="dash-stat-val"><?= count($communautes) ?></span>
-                <span class="dash-stat-lbl"><?= e(t('com.mine')) ?></span>
-            </a>
-        </div>
-        <?php if ($stats['total'] > 0): ?>
-        <div class="dash-stats dash-stats--perf">
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $stats['rate'] ?>%</span>
-                <span class="dash-stat-lbl"><?= e(t('dash.rate')) ?></span>
-            </div>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $stats['wins'] ?>/<?= (int) $stats['total'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.wins')) ?></span>
-            </div>
-            <div class="dash-stat" title="<?= e(t('dash.pts_hist_hint')) ?>">
-                <span class="dash-stat-val"><?= (int) $stats['points'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.pts_hist')) ?></span>
-            </div>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $user['serie_en_cours'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.streak_now')) ?></span>
-            </div>
-        </div>
-        <?php endif; ?>
-    </section>
-
-    <?php renderSeasonBanner($activeSeason, 'dashboard'); ?>
-
-    <section class="panel dash-profile-panel" aria-label="<?= e(t('dash.personalize')) ?>">
-        <div class="panel-head"><?= e(t('dash.personalize')) ?></div>
-        <div class="panel-body dash-profile-body">
-            <form method="post" class="dash-profile-form">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="save_profile_extras">
+        </section>
+        <form method="post" class="panel form">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="save_profile_extras">
+            <div class="panel-head"><?= e(t('espace.infos')) ?></div>
+            <div class="panel-body">
                 <div class="dash-profile-field dash-profile-field--surnom">
                     <label class="field-label" for="dashSurnom"><?= e(t('dash.surnom')) ?></label>
                     <input type="text" class="field-input" id="dashSurnom" name="surnom" maxlength="40"
@@ -296,6 +229,9 @@ $siteThemes = siteThemeCatalog();
                     <textarea class="field-input" id="dashBio" name="bio" rows="2" maxlength="200"
                               placeholder="<?= e(t('dash.bio_ph')) ?>"><?= e((string) ($user['bio'] ?? '')) ?></textarea>
                 </div>
+            </div>
+            <div class="panel-head panel-head--mid"><?= e(t('espace.teams')) ?></div>
+            <div class="panel-body">
                 <div class="dash-profile-field dash-profile-field--sport">
                     <label class="field-label" for="dashFavSport"><?= e(t('dash.fav_sport')) ?></label>
                     <select class="field-input" id="dashFavSport" name="sport_favori">
@@ -336,123 +272,45 @@ $siteThemes = siteThemeCatalog();
                     </div>
                     <p class="dash-profile-hint"><?= e(t('dash.fav_nationals_hint')) ?></p>
                 </div>
-                <div class="dash-profile-actions">
-                    <button type="submit" class="btn btn-primary btn-sm"><?= e(t('dash.save_profile')) ?></button>
-                </div>
-            </form>
-        </div>
-    </section>
-
-    <?php renderOnboardingChecklist($pdo, $user); ?>
-
-    <?php renderStreakBanner((int) $user['serie_en_cours']); ?>
-    <?php if ((int) $user['serie_en_cours'] === 0): ?>
-    <script>try { localStorage.setItem('prognoz_streak_last', '0'); } catch (e) { /* ignore */ }</script>
-    <?php endif; ?>
-
-    <?php if (!empty($milestoneBadges)): ?>
-    <section class="panel panel-spaced">
-        <div class="panel-head"><?= e(t('shop.milestones')) ?></div>
-        <div class="panel-body">
-            <ul class="milestone-list">
-                <?php foreach ($milestoneBadges as $badge): ?>
-                <li class="milestone-item">
-                    <?php renderMilestoneBadge($badge); ?>
-                    <span class="milestone-meta"><?= e(milestoneBadgeDesc($badge)) ?></span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <?php if (!empty($seasonRewards)): ?>
-    <section class="panel panel-spaced">
-        <div class="panel-head"><?= e(t('dash.season_badges')) ?></div>
-        <div class="panel-body">
-            <ul class="season-rewards-list">
-                <?php foreach ($seasonRewards as $reward): ?>
-                <li class="season-reward-item">
-                    <?php renderSeasonRewardBadge($reward); ?>
-                    <span class="season-reward-meta">
-                        <strong><?= e($reward['community_name']) ?></strong>
-                        <span><?php
-                            $streak = (int) ($reward['streak'] ?? 1);
-                            if ($streak >= 2) {
-                                echo e(t('season.streak_meta', ['n' => $streak]));
-                            } else {
-                                echo e(t('com.top_n', ['n' => (int) $reward['classement']]));
-                            }
-                        ?></span>
-                    </span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <div class="dashboard-grid">
-        <div class="panel">
-            <div class="panel-head"><?= e(t('com.mine')) ?></div>
-            <div class="panel-body">
-                <?php if (empty($communautes)): ?>
-                    <p class="empty-msg"><?= e(t('dash.no_com')) ?></p>
-                <?php endif; ?>
-                <?php foreach ($communautes as $c): ?>
-                    <a href="<?= e(url('communities/view.php?id=' . (int) $c['id'])) ?>" class="community-card">
-                        <div>
-                            <div class="cc-name"><?= e(!empty($c['est_generale']) ? t('com.general_name') : $c['nom']) ?><?php if ($c['est_generale']): ?><span class="community-badge-generale"><?= e(t('com.general')) ?></span><?php endif; ?></div>
-                            <div class="cc-meta"><?= e(t('com.members_paren', ['n' => (int) $c['nb_membres']])) ?></div>
-                        </div>
-                        <i class="fa-solid fa-chevron-right" style="color:var(--muted);"></i>
-                    </a>
-                <?php endforeach; ?>
-                <div class="dashboard-quick-links">
-                    <a href="<?= e(url('communities/index.php')) ?>" class="btn btn-primary btn-block">
-                        <i class="fa-solid fa-plus"></i> <?= e(t('com.title')) ?>
-                    </a>
-                    <a href="<?= e(url('account/friends.php#add-friend')) ?>" class="btn btn-ghost btn-block">
-                        <i class="fa-solid fa-user-plus"></i> <?= e(t('dash.add_friend')) ?>
-                    </a>
-                </div>
+                <div class="form-end"><button type="submit" class="btn btn-primary"><?= e(t('dash.save_profile')) ?></button></div>
             </div>
-        </div>
-
-        <?php renderSavedTicket($savedTicketItems, $savedTicketGain); ?>
+        </form>
     </div>
 
-    <?php if (!empty($history)): ?>
-    <section class="panel history-panel" id="historyPanel">
-        <div class="panel-head"><?= e(t('dash.history_title')) ?></div>
+    <section class="panel">
+        <div class="panel-head head-split"><span><?= e(t('espace.theme')) ?></span><a href="<?= e(url('account/shop.php?tab=bg')) ?>"><?= e(t('espace.shop_link')) ?></a></div>
         <div class="panel-body">
-            <ul class="history-list">
-                <?php foreach ($history as $h):
-                    $pres = predictionHistoryPresentation($h);
-                    $pick = formatPickLabel($h, $h['reponse']);
-                    $fresh = isFreshPredictionResult($h['resolved_at'] ?? null);
-                ?>
-                <li class="history-item history-item--<?= $pres['item_class'] ?><?= $fresh ? ' is-result-flash' : '' ?>">
-                    <div class="history-top">
-                        <span class="history-match"><?= e($h['equipe_home']) ?> – <?= e($h['equipe_away']) ?></span>
-                        <span class="history-badge history-badge--<?= $pres['badge_class'] ?>">
-                            <?= e($pres['badge_label']) ?>
-                        </span>
-                    </div>
-                    <div class="history-detail">
-                        <span><?= e(marketTypeLabel($h['market_type'])) ?> : <strong><?= e($pick) ?></strong></span>
-                        <span class="history-result"><?= e(t('dash.result_label', ['result' => $pres['result']])) ?></span>
-                    </div>
-                    <?php if (!empty($h['resolved_at'])): ?>
-                    <time class="history-time"><?= e(formatMatchWhen($h['resolved_at'])) ?></time>
-                    <?php endif; ?>
-                </li>
-                <?php endforeach; ?>
-            </ul>
+            <form method="post" class="theme-picker-form">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="set_ui_theme">
+                <div class="theme-picker" role="radiogroup" aria-label="<?= e(t('settings.theme_head')) ?>">
+                    <?php foreach ($siteThemes as $theme): ?>
+                        <?php
+                        $tid = (string) $theme['id'];
+                        $checked = $tid === $currentSiteTheme;
+                        ?>
+                        <label class="theme-picker-card theme-picker-card--<?= e($tid) ?><?= $checked ? ' is-active' : '' ?>">
+                            <input type="radio" name="theme" value="<?= e($tid) ?>"<?= $checked ? ' checked' : '' ?>>
+                            <span class="theme-picker-preview" aria-hidden="true">
+                                <span class="theme-picker-motif"></span>
+                            </span>
+                            <span class="theme-picker-copy">
+                                <strong class="theme-picker-name"><?= e(t($theme['name_key'])) ?></strong>
+                                <span class="theme-picker-desc"><?= e(t($theme['desc_key'])) ?></span>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm theme-picker-submit">
+                    <i class="fa-solid fa-palette" aria-hidden="true"></i>
+                    <?= e(t('settings.theme_save')) ?>
+                </button>
+            </form>
+            <p class="hint"><?= e(t('espace.bg_note')) ?></p>
         </div>
     </section>
     <?php endif; ?>
-</div>
+</main>
 
 <?php layoutFooter(); ?>
 <script>

@@ -348,6 +348,10 @@ function collectMonthlySiteReport(PDO $pdo): array
     );
     $st->execute([$start, $end]);
     $predStats = $st->fetch() ?: [];
+    ensureBetSchema($pdo);
+    $st = $pdo->prepare('SELECT COALESCE(SUM(points_gagnes), 0) FROM tickets WHERE resolved_at BETWEEN ? AND ?');
+    $st->execute([$start, $end]);
+    $predStats['points_won'] = (int) ($predStats['points_won'] ?? 0) + (int) $st->fetchColumn();
 
     // Points « perdus » = somme des points_si_correct des pronos incorrects du mois
     $st = $pdo->prepare(

@@ -204,6 +204,7 @@ function getUserPredictionHistory(PDO $pdo, int $userId, int $limit = 25): array
 {
     ensurePredictionHistorySchema($pdo);
     ensureMatchCancelReasonSchema($pdo);
+    ensureBetSchema($pdo);
     $limit = max(1, min(50, $limit));
     $stmt = $pdo->prepare(
         "SELECT p.id, p.reponse, p.statut, p.points_gagnes, p.resolved_at, p.created_at,
@@ -213,7 +214,7 @@ function getUserPredictionHistory(PDO $pdo, int $userId, int $limit = 25): array
          FROM predictions p
          INNER JOIN prediction_markets pm ON pm.id = p.market_id
          INNER JOIN matches m ON m.id = pm.match_id
-         WHERE p.user_id = ? AND p.statut IN ('correct', 'incorrect', 'annule')
+         WHERE p.user_id = ? AND p.ticket_id IS NULL AND p.statut IN ('correct', 'incorrect', 'annule')
          ORDER BY COALESCE(p.resolved_at, p.created_at) DESC
          LIMIT {$limit}"
     );
@@ -240,6 +241,10 @@ function getUserPredictionStats(PDO $pdo, int $userId): array
 
     $total = (int) ($row['total'] ?? 0);
     $wins  = (int) ($row['wins'] ?? 0);
+    ensureBetSchema($pdo);
+    $stmt = $pdo->prepare('SELECT COALESCE(SUM(points_gagnes), 0) FROM tickets WHERE user_id = ?');
+    $stmt->execute([$userId]);
+    $row['points'] = (int) ($row['points'] ?? 0) + (int) $stmt->fetchColumn();
 
     return [
         'total'  => $total,
@@ -253,6 +258,7 @@ function getUserPredictionStats(PDO $pdo, int $userId): array
 /** Pronostics gagnés non encore notifiés à l'utilisateur. */
 function fetchUnnotifiedWins(PDO $pdo, int $userId): array
 {
+    ensureBetSchema($pdo);
     ensurePredictionHistorySchema($pdo);
     $stmt = $pdo->prepare(
         "SELECT p.id, p.points_gagnes, p.reponse, pm.type AS market_type,
@@ -260,7 +266,7 @@ function fetchUnnotifiedWins(PDO $pdo, int $userId): array
          FROM predictions p
          INNER JOIN prediction_markets pm ON pm.id = p.market_id
          INNER JOIN matches m ON m.id = pm.match_id
-         WHERE p.user_id = ? AND p.statut = 'correct' AND p.result_notified = 0
+         WHERE p.user_id = ? AND p.ticket_id IS NULL AND p.statut = 'correct' AND p.result_notified = 0
          ORDER BY p.id ASC
          LIMIT 20"
     );
@@ -271,21 +277,25 @@ function fetchUnnotifiedWins(PDO $pdo, int $userId): array
 
 function countUnnotifiedWins(PDO $pdo, int $userId): int
 {
+    ensureBetSchema($pdo);
     ensurePredictionHistorySchema($pdo);
     $stmt = $pdo->prepare(
-        "SELECT COUNT(*) FROM predictions WHERE user_id = ? AND statut = 'correct' AND result_notified = 0"
+        "SELECT (SELECT COUNT(*) FROM predictions WHERE user_id = ? AND ticket_id IS NULL AND statut = 'correct' AND result_notified = 0)
+              + (SELECT COUNT(*) FROM tickets WHERE user_id = ? AND statut = 'gagne' AND result_notified = 0)"
     );
-    $stmt->execute([$userId]);
+    $stmt->execute([$userId, $userId]);
 
     return (int) $stmt->fetchColumn();
 }
 
 function markUserResultsSeen(PDO $pdo, int $userId): void
 {
+    ensureBetSchema($pdo);
     ensurePredictionHistorySchema($pdo);
     $pdo->prepare(
         "UPDATE predictions SET result_notified = 1 WHERE user_id = ? AND statut = 'correct' AND result_notified = 0"
     )->execute([$userId]);
+    $pdo->prepare("UPDATE tickets SET result_notified = 1 WHERE user_id = ? AND statut = 'gagne' AND result_notified = 0")->execute([$userId]);
 }
 
 function markPredictionsNotified(PDO $pdo, int $userId, array $predictionIds): void
@@ -295,6 +305,14 @@ function markPredictionsNotified(PDO $pdo, int $userId, array $predictionIds): v
     }
     ensurePredictionHistorySchema($pdo);
     $ids = array_map('intval', $predictionIds);
+    // les tickets arrivent avec un numéro négatif
+    foreach (array_filter($ids, static fn ($i) => $i < 0) as $i) {
+        $pdo->prepare('UPDATE tickets SET result_notified = 1 WHERE user_id = ? AND id = ?')->execute([$userId, -$i]);
+    }
+    $ids = array_values(array_filter($ids, static fn ($i) => $i > 0));
+    if ($ids === []) {
+        return;
+    }
     $ph  = implode(',', array_fill(0, count($ids), '?'));
     $params = array_merge([$userId], $ids);
     $pdo->prepare(
@@ -305,7 +323,10 @@ function markPredictionsNotified(PDO $pdo, int $userId, array $predictionIds): v
 function buildPointNotificationPayload(PDO $pdo, int $userId, bool $markNotified = false): array
 {
     $wins = fetchUnnotifiedWins($pdo, $userId);
-    if (empty($wins)) {
+    $stmt = $pdo->prepare("SELECT * FROM tickets WHERE user_id = ? AND statut = 'gagne' AND result_notified = 0 ORDER BY id LIMIT 20");
+    $stmt->execute([$userId]);
+    $tickets = $stmt->fetchAll();
+    if (empty($wins) && empty($tickets)) {
         return ['items' => [], 'total_points' => 0];
     }
 
@@ -327,6 +348,19 @@ function buildPointNotificationPayload(PDO $pdo, int $userId, bool $markNotified
             'result' => $result,
             'label'  => marketTypeLabel($w['market_type']),
         ];
+    }
+
+    foreach ($tickets as $tk) {
+        $total += (int) $tk['points_gagnes'];
+        $items[] = [
+            'id'     => -(int) $tk['id'],
+            'points' => (int) $tk['points_gagnes'],
+            'match'  => ticketTitle($tk),
+            'pick'   => t('ticket.cote_total', ['n' => coteText((float) $tk['cote'])]),
+            'result' => t('ticket.won'),
+            'label'  => t('ticket.type_' . $tk['type']),
+        ];
+        $ids[] = -(int) $tk['id'];
     }
 
     if ($markNotified) {

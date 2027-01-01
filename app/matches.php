@@ -124,7 +124,7 @@ function marketTypeLabel(string $type): string
         case 'buteur':      return t('market.scorer');
         case 'score_exact': return t('market.exact_score');
         case 'fav_team':    return t('market.fav_team');
-        default:            return $type;
+        default:            return isset(betTypes()[$type]) ? t('market.' . $type) : $type;
     }
 }
 
@@ -147,6 +147,9 @@ function formatPickLabel(array $row, string $reponse): string
     }
     if ($type === 'buteur') {
         return $reponse;
+    }
+    if (isset(betTypes()[$type])) {
+        return betPickLabel($type, $reponse, (string) $row['equipe_home'], (string) $row['equipe_away']);
     }
     if ($type === 'fav_team') {
         $parsed = function_exists('parseFavTeamPick') ? parseFavTeamPick($reponse) : null;
@@ -312,9 +315,15 @@ function ensureMatchMarkets(PDO $pdo, int $matchId, string $sportKey, string $fe
     if (function_exists('ensureFavoriteTeamSchema')) {
         ensureFavoriteTeamSchema($pdo);
     }
+    ensureBetSchema($pdo);
     $stmt = $pdo->prepare('SELECT type FROM prediction_markets WHERE match_id = ?');
     $stmt->execute([$matchId]);
     $existing = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    foreach (array_diff(betTypesForSport($sportKey), $existing) as $type) {
+        $pdo->prepare('INSERT INTO prediction_markets (match_id, type, points_si_correct, ferme_le) VALUES (?, ?, 2, ?)')
+            ->execute([$matchId, $type, $fermeLe]);
+    }
 
     if (!in_array('1x2', $existing, true)) {
         $pdo->prepare(
@@ -2201,7 +2210,7 @@ function listVoidedMatchesForManualScore(PDO $pdo, int $limit = 40): array
                 COUNT(DISTINCT p.user_id) AS user_count
          FROM matches m
          INNER JOIN prediction_markets pm ON pm.match_id = m.id
-         INNER JOIN predictions p ON p.market_id = pm.id AND p.statut = 'annule'
+         INNER JOIN predictions p ON p.market_id = pm.id AND p.statut = 'annule' AND pm.type NOT IN ('mt', 'mtf')
          WHERE (m.resultat_1x2 IS NULL OR m.resultat_1x2 = '')
            AND m.statut NOT IN ('annule', 'reporte')
          GROUP BY m.id
@@ -2461,10 +2470,12 @@ function clearManualMatchScore(PDO $pdo, int $matchId): array
 
     $pdo->prepare(
         'UPDATE matches
-         SET statut = \'a_venir\', resultat_1x2 = NULL, score_home = NULL, score_away = NULL,
+         SET statut = \'a_venir\', resultat_1x2 = NULL, score_home = NULL, score_away = NULL, mt_home = NULL, mt_away = NULL,
              annulation_raison = NULL
          WHERE id = ?'
     )->execute([$matchId]);
+
+    refreshMatchTickets($pdo, $matchId);
 
     return ['reopened' => $reopened, 'points_reversed' => $pointsReversed];
 }
@@ -2640,8 +2651,10 @@ function finalizeMatchWithoutScore(
          WHERE pm.match_id = ? AND p.statut = "en_attente"'
     );
     $stmt->execute([$matchId]);
+    $voided = $stmt->rowCount();
+    refreshMatchTickets($pdo, $matchId);
 
-    return $stmt->rowCount();
+    return $voided;
 }
 
 /** Datetime saisie admin (fuseau app) → UTC stocké en BDD. */
@@ -2740,8 +2753,10 @@ function reactivatePostponedMatch(PDO $pdo, int $matchId, ?string $newDateUtc = 
          WHERE pm.match_id = ? AND p.statut = "annule"'
     );
     $reopen->execute([$matchId]);
+    $reopened = $reopen->rowCount();
+    refreshMatchTickets($pdo, $matchId);
 
-    return $reopen->rowCount();
+    return $reopened;
 }
 
 /**
@@ -3193,6 +3208,12 @@ function matchPurgeKeepErrorSql(string $alias = 'm'): string
             INNER JOIN predictions p_keep_pend ON p_keep_pend.market_id = pm_keep_pend.id
             WHERE pm_keep_pend.match_id = {$alias}.id AND p_keep_pend.statut = 'en_attente'
         )
+        OR EXISTS (
+            SELECT 1 FROM prediction_markets pm_keep_tick
+            INNER JOIN predictions p_keep_tick ON p_keep_tick.market_id = pm_keep_tick.id
+            INNER JOIN tickets t_keep ON t_keep.id = p_keep_tick.ticket_id
+            WHERE pm_keep_tick.match_id = {$alias}.id AND t_keep.statut = 'en_attente'
+        )
         OR (
             {$alias}.statut NOT IN ('annule', 'reporte')
             AND (
@@ -3200,7 +3221,7 @@ function matchPurgeKeepErrorSql(string $alias = 'm'): string
                 OR EXISTS (
                     SELECT 1 FROM prediction_markets pm_keep_void
                     INNER JOIN predictions p_keep_void ON p_keep_void.market_id = pm_keep_void.id
-                    WHERE pm_keep_void.match_id = {$alias}.id AND p_keep_void.statut = 'annule'
+                    WHERE pm_keep_void.match_id = {$alias}.id AND p_keep_void.statut = 'annule' AND pm_keep_void.type NOT IN ('mt', 'mtf')
                 )
             )
         )
@@ -3217,6 +3238,7 @@ function matchPurgeKeepErrorSql(string $alias = 'm'): string
  */
 function staleMatchDataStats(PDO $pdo): array
 {
+    ensureBetSchema($pdo);
     $cutoff = matchPurgeMonthCutoffUtc();
     $keepSql = matchPurgeKeepErrorSql('m');
     $out = [
@@ -3390,6 +3412,9 @@ function pruneStaleMatchData(PDO $pdo): array
     $stmt->execute([$junkDays]);
     $out['junk_finished'] = $stmt->rowCount();
 
+    // 6) Tickets jugés dont tous les matchs ont été effacés.
+    $pdo->exec('DELETE t FROM tickets t WHERE t.statut <> "en_attente" AND NOT EXISTS (SELECT 1 FROM predictions p WHERE p.ticket_id = t.id)');
+
     return $out;
 }
 
@@ -3428,7 +3453,7 @@ function getUserTicket(PDO $pdo, int $userId): array
     $horizon = (int) MATCHS_HORIZON_JOURS;
     $now     = matchSqlNow();
     $stmt = $pdo->prepare(
-        "SELECT p.reponse, p.market_id, pm.type AS market_type, pm.points_si_correct,
+        "SELECT p.reponse, p.market_id, p.ticket_id, p.cote, p.points_prevus, pm.type AS market_type, pm.points_si_correct,
                 m.equipe_home, m.equipe_away, m.competition, m.date_match, m.sport
          FROM predictions p
          INNER JOIN prediction_markets pm ON pm.id = p.market_id
@@ -3493,10 +3518,11 @@ function ticketItemToArray(array $row): array
     $type = $row['market_type'] ?? '1x2';
     $points = $type === 'fav_team'
         ? marketPoints('fav_team')
-        : (int) ($row['points_si_correct'] ?? marketPoints($type));
+        : (int) ($row['points_prevus'] ?? $row['points_si_correct'] ?? marketPoints($type));
 
     return [
         'market_id'    => (int) $row['market_id'],
+        'ticket_id'    => (int) ($row['ticket_id'] ?? 0),
         'market_type'  => $type,
         'market_label' => marketTypeLabel($type),
         'points'       => $points,
@@ -3515,7 +3541,7 @@ function ticketResponse(PDO $pdo, int $userId): array
     $items = getUserTicket($pdo, $userId);
     $gain  = 0;
     foreach ($items as $r) {
-        $gain += (int) ($r['points_si_correct'] ?? 0);
+        $gain += !empty($r['ticket_id']) ? 0 : (int) ($r['points_prevus'] ?? $r['points_si_correct'] ?? 0);
     }
     return [
         'ticket' => array_map('ticketItemToArray', $items),
@@ -3523,8 +3549,27 @@ function ticketResponse(PDO $pdo, int $userId): array
     ];
 }
 
-function validatePredictionsBatch(PDO $pdo, int $userId, array $picks): array
+function validatePredictionsBatch(PDO $pdo, int $userId, array $picks, string $mode = 'simple', int $need = 0): array
 {
+    if ($mode !== 'simple') {
+        $errors = [];
+        $done = null;
+        try {
+            $done = submitTicket($pdo, $userId, array_values(array_filter($picks, 'is_array')), $mode, $need);
+        } catch (InvalidArgumentException $e) {
+            $errors[] = $e->getMessage();
+        } catch (PDOException $e) {
+            // deux clics en même temps : le premier ticket est le bon
+            if (!in_array((int) ($e->errorInfo[1] ?? 0), [1062, 1213], true)) {
+                throw $e;
+            }
+            $errors[] = t('js.already_validated');
+        }
+
+        return ticketResponse($pdo, $userId) + [
+            'saved' => $done ? count($picks) : 0, 'skipped' => 0, 'errors' => $errors, 'points_max' => $done['points_max'] ?? 0,
+        ];
+    }
     $saved  = 0;
     $skipped = 0;
     $errors = [];
@@ -3599,20 +3644,23 @@ function cancelPrediction(PDO $pdo, int $userId, int $marketId): array
     }
 
     validateMarketCancelable($market);
+    validateMarketOpen($market);
 
     $stmt = $pdo->prepare(
-        'DELETE FROM predictions WHERE user_id = ? AND market_id = ? AND statut = "en_attente"'
+        'DELETE FROM predictions WHERE user_id = ? AND market_id = ? AND statut = "en_attente" AND ticket_id IS NULL'
     );
     $stmt->execute([$userId, $marketId]);
 
     return ticketResponse($pdo, $userId);
 }
 
-function submitPrediction(PDO $pdo, int $userId, int $marketId, string $reponse): array
+/** @param int $ticketId ticket combiné ou multiple dont ce pari fait partie ; renvoie alors sa cote et son match */
+function submitPrediction(PDO $pdo, int $userId, int $marketId, string $reponse, int $ticketId = 0): array
 {
+    ensureBetSchema($pdo);
     $stmt = $pdo->prepare(
-        'SELECT pm.id, pm.ferme_le, pm.type, pm.points_si_correct, m.statut, m.sport,
-                m.equipe_home, m.equipe_away, m.competition, m.date_match
+        'SELECT pm.id, pm.match_id, pm.ferme_le, pm.type, pm.points_si_correct, m.statut, m.sport,
+                m.prob_1, m.prob_n, m.prob_2, m.equipe_home, m.equipe_away, m.competition, m.date_match
          FROM prediction_markets pm
          INNER JOIN matches m ON m.id = pm.match_id
          WHERE pm.id = ?'
@@ -3677,8 +3725,13 @@ function submitPrediction(PDO $pdo, int $userId, int $marketId, string $reponse)
         if ((int) $opt->fetchColumn() === 0) {
             throw new InvalidArgumentException('Buteur invalide pour ce match.');
         }
-    } else {
-        throw new InvalidArgumentException('Type de marché invalide.');
+    } elseif (betCote($type, $reponse, $market) === null) {
+        throw new InvalidArgumentException('Choix invalide.');
+    }
+
+    $cote = betCote($type, $reponse, $market);
+    if ($ticketId > 0 && $cote === null) {
+        throw new InvalidArgumentException(t('ticket.simple_only', ['type' => marketTypeLabel($type)]));
     }
 
     $stmt = $pdo->prepare('SELECT id, statut, reponse FROM predictions WHERE user_id = ? AND market_id = ?');
@@ -3689,7 +3742,7 @@ function submitPrediction(PDO $pdo, int $userId, int $marketId, string $reponse)
         if ($existing['statut'] !== 'en_attente') {
             throw new InvalidArgumentException('Ce pronostic a déjà été traité.');
         }
-        if ($existing['reponse'] === $reponse) {
+        if ($existing['reponse'] === $reponse && $ticketId === 0) {
             $resp = ticketResponse($pdo, $userId);
             $market['reponse'] = $reponse;
             $market['market_id'] = $marketId;
@@ -3701,8 +3754,12 @@ function submitPrediction(PDO $pdo, int $userId, int $marketId, string $reponse)
     }
 
     $pdo->prepare(
-        'INSERT INTO predictions (user_id, market_id, reponse) VALUES (?, ?, ?)'
-    )->execute([$userId, $marketId, $reponse]);
+        'INSERT INTO predictions (user_id, market_id, reponse, ticket_id, cote, points_prevus) VALUES (?, ?, ?, ?, ?, ?)'
+    )->execute([$userId, $marketId, $reponse, $ticketId ?: null, $cote, $ticketId === 0 && $cote !== null ? betPoints($cote) : null]);
+    if ($ticketId > 0) {
+        return ['match_id' => (int) $market['match_id'], 'cote' => $cote];
+    }
+    $market['points_prevus'] = $cote !== null ? betPoints($cote) : null;
 
     $resp = ticketResponse($pdo, $userId);
     $market['reponse'] = $reponse;

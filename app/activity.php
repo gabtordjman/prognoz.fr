@@ -16,6 +16,7 @@ if (!defined('APP_BOOT')) {
  */
 function fetchCommunityActivityFeed(PDO $pdo, int $communityId, int $limit = 18): array
 {
+    ensureBetSchema($pdo);
     $limit = max(5, min(40, $limit));
 
     $stmt = $pdo->prepare(
@@ -27,7 +28,7 @@ function fetchCommunityActivityFeed(PDO $pdo, int $communityId, int $limit = 18)
          INNER JOIN users u ON u.id = p.user_id AND u.actif = 1
          INNER JOIN prediction_markets pm ON pm.id = p.market_id
          INNER JOIN matches m ON m.id = pm.match_id
-         WHERE p.created_at >= (UTC_TIMESTAMP() - INTERVAL 10 DAY)
+         WHERE p.created_at >= (UTC_TIMESTAMP() - INTERVAL 10 DAY) AND p.ticket_id IS NULL
          ORDER BY COALESCE(p.resolved_at, p.created_at) DESC, p.id DESC
          LIMIT {$limit}"
     );
@@ -65,7 +66,35 @@ function fetchCommunityActivityFeed(PDO $pdo, int $communityId, int $limit = 18)
         ];
     }
 
-    return $feed;
+    $stmt = $pdo->prepare(
+        "SELECT tk.*, u.pseudo, u.surnom, u.equipped_name
+         FROM tickets tk
+         INNER JOIN community_members cm ON cm.user_id = tk.user_id AND cm.community_id = ?
+         INNER JOIN users u ON u.id = tk.user_id AND u.actif = 1
+         WHERE tk.created_at >= (UTC_TIMESTAMP() - INTERVAL 10 DAY)
+         ORDER BY COALESCE(tk.resolved_at, tk.created_at) DESC, tk.id DESC
+         LIMIT {$limit}"
+    );
+    $stmt->execute([$communityId]);
+    foreach ($stmt->fetchAll() as $row) {
+        $feed[] = [
+            'kind'         => ['gagne' => 'win', 'perdu' => 'miss', 'annule' => 'void'][$row['statut']] ?? 'pick',
+            'pseudo'       => userDisplayName($row),
+            'equipped_name'=> (string) ($row['equipped_name'] ?? ''),
+            'user_id'      => (int) $row['user_id'],
+            'created_at'   => (string) ($row['resolved_at'] ?: $row['created_at']),
+            'home'         => '',
+            'away'         => '',
+            'pick'         => ticketTitle($row),
+            'market_type'  => 'ticket',
+            'points'       => (int) $row['points_gagnes'],
+            'statut'       => (string) $row['statut'],
+            'match_statut' => '',
+        ];
+    }
+    usort($feed, static fn ($a, $b) => strcmp($b['created_at'], $a['created_at']));
+
+    return array_slice($feed, 0, $limit);
 }
 
 /** Texte lisible d'une ligne d'activité. */
@@ -76,6 +105,9 @@ function formatActivityLine(array $item): string
     $match = trim(($item['home'] ?? '') . ' – ' . ($item['away'] ?? ''));
     $kind = (string) ($item['kind'] ?? 'pick');
     $pts = (int) ($item['points'] ?? 0);
+    if (($item['market_type'] ?? '') === 'ticket') {
+        return t('feed.ticket_' . $kind, ['name' => $name, 'n' => $pts, 'ticket' => $pick]);
+    }
 
     return match ($kind) {
         'win'       => t('feed.win', ['name' => $name, 'n' => $pts, 'match' => $match]),

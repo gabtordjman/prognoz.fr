@@ -548,7 +548,7 @@ function adminQueryPredictionsOverview(PDO $pdo, int $leaderMin = 5, int $leader
         $overview['correct'] = (int) ($row['correct'] ?? 0);
         $overview['incorrect'] = (int) ($row['incorrect'] ?? 0);
         $overview['voided'] = (int) ($row['voided'] ?? 0);
-        $overview['points'] = (int) ($row['points'] ?? 0);
+        $overview['points'] = (int) ($row['points'] ?? 0) + (int) $pdo->query('SELECT COALESCE(SUM(points_gagnes), 0) FROM tickets')->fetchColumn();
         $overview['players'] = (int) ($row['players'] ?? 0);
         $overview['resolved'] = $overview['correct'] + $overview['incorrect'];
         $overview['rate'] = $overview['resolved'] > 0
@@ -565,7 +565,7 @@ function adminQueryPredictionsOverview(PDO $pdo, int $leaderMin = 5, int $leader
                     COUNT(*) AS total,
                     SUM(CASE WHEN p.statut = 'correct' THEN 1 ELSE 0 END) AS wins,
                     SUM(CASE WHEN p.statut = 'incorrect' THEN 1 ELSE 0 END) AS losses,
-                    COALESCE(SUM(p.points_gagnes), 0) AS pred_points
+                    COALESCE(SUM(p.points_gagnes), 0) + (SELECT COALESCE(SUM(tk.points_gagnes), 0) FROM tickets tk WHERE tk.user_id = u.id) AS pred_points
              FROM predictions p
              INNER JOIN users u ON u.id = p.user_id
              WHERE p.statut IN ('correct', 'incorrect')

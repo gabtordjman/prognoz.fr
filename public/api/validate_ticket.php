@@ -39,7 +39,7 @@ $userId = (int) $_SESSION['user_id'];
 releaseSession();
 
 try {
-    $result = validatePredictionsBatch($pdo, $userId, $picks);
+    $result = validatePredictionsBatch($pdo, $userId, array_slice($picks, 0, 200), (string) ($input['mode'] ?? 'simple'), (int) ($input['need'] ?? 0));
 } catch (Throwable $e) {
     error_log('Prognoz validate_ticket: ' . $e->getMessage());
     http_response_code(500);
@@ -61,5 +61,6 @@ echo json_encode([
     'skipped' => $result['skipped'],
     'ticket'  => $result['ticket'],
     'gain'    => $result['gain'],
+    'points_max' => $result['points_max'] ?? 0,
     'errors'  => $result['errors'],
 ]);

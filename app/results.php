@@ -232,17 +232,18 @@ function matchesAwaitingResult(PDO $pdo, int $maxDays): array
     return $out;
 }
 
-function saveMatchResult(PDO $pdo, array $match, int $home, int $away): bool
+/** @param array{home:int,away:int}|null $half score à la pause, quand la source le donne */
+function saveMatchResult(PDO $pdo, array $match, int $home, int $away, ?array $half = null): bool
 {
     $r = result1x2FromScores($home, $away, matchHasDraw((string) $match['sport']));
     if ($r === null) {
         return false;
     }
     $up = $pdo->prepare(
-        'UPDATE matches SET statut = "termine", resultat_1x2 = ?, score_home = ?, score_away = ?
+        'UPDATE matches SET statut = "termine", resultat_1x2 = ?, score_home = ?, score_away = ?, mt_home = ?, mt_away = ?
          WHERE id = ? AND (resultat_1x2 IS NULL OR resultat_1x2 = "")'
     );
-    $up->execute([$r, $home, $away, $match['id']]);
+    $up->execute([$r, $home, $away, $half['home'] ?? null, $half['away'] ?? null, $match['id']]);
     if ($up->rowCount() !== 1) {
         return false;
     }
@@ -280,7 +281,9 @@ function syncFootballDataResults(PDO $pdo): array
         $status = (string) ($g['status'] ?? '');
         if ($status === 'FINISHED' || $status === 'AWARDED') {
             $s = footballDataScore($g);
-            if ($s !== null && saveMatchResult($pdo, $m, $s[0], $s[1])) {
+            $mt = $g['score']['halfTime'] ?? null;
+            $mt = isset($mt['home'], $mt['away']) ? ['home' => (int) $mt['home'], 'away' => (int) $mt['away']] : null;
+            if ($s !== null && saveMatchResult($pdo, $m, $s[0], $s[1], $mt)) {
                 $out['trouves']++;
             }
         } elseif ($status === 'POSTPONED') {
@@ -460,16 +463,23 @@ function passageAutomatique(PDO $pdo): array
     $steps = [
         'saison'     => static fn () => maintainSeasons($pdo) !== null,
         'calendrier' => static fn () => runMatchImportSync($pdo, false)['skip_reason'] ?? 'fait',
+        'paris'      => static function () use ($pdo) {
+            ensureBetSchema($pdo);
+            return ensureBetMarkets($pdo);
+        },
         'foot'       => static fn () => syncFootballDataResults($pdo),
         'scores'     => static fn () => syncOddsResults($pdo),
         'points'     => static fn () => scorePendingFinishedMatches($pdo),
         'fermes'     => static fn () => closeExpiredMatches($pdo),
         'abandons'   => static fn () => voidStalePredictions($pdo),
+        'tickets'    => static fn () => refreshOpenTickets($pdo),
         'cotes'      => static fn () => syncOddsPercentages($pdo),
         'menage'     => static fn () => maybePruneStaleMatchData($pdo) !== null,
         'rappels'    => static fn () => maybeSendDailyMatchReminders($pdo),
         'equipes'    => static fn () => maybeNotifyFavoriteTeamMatches($pdo),
     ];
+    // Nom abîmé à l'installation (schéma importé sans préciser l'encodage).
+    $pdo->exec("UPDATE communities SET nom = 'Générale' WHERE est_generale = 1 AND nom LIKE 'GÃ%'");
     $errors = [];
     foreach ($steps as $name => $step) {
         try {

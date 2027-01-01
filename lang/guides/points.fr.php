@@ -12,29 +12,39 @@ return <<<'HTML'
     marchés, série, saisons, et ce qui se passe quand un résultat manque.
 </p>
 
-<h2>Les marchés et les points gagnés</h2>
+<h2>La cote et les points</h2>
 <p>
-    Chaque prono validé est évalué après le match. Les barèmes de base sont&nbsp;:
+    Chaque pari a une <strong>cote</strong>. Elle vient des chances de chaque équipe&nbsp;: plus le
+    résultat est improbable, plus elle est haute. Elle est figée au moment où tu valides.
 </p>
 <ul>
-    <li><strong>+{pts_1x2}&nbsp;pt</strong> — bon vainqueur (1 / N / 2 selon le sport). Ce marché
-        peut être multiplié par la <em>série</em> ou par un <em>événement</em> temporaire du site.</li>
-    <li><strong>+{pts_score}&nbsp;pts</strong> — score exact (football uniquement). Marché bonus.</li>
-    <li><strong>+{pts_fav_win}&nbsp;pts</strong> — marché «&nbsp;mon équipe gagne / perd&nbsp;»
-        (base {pts_fav_base}, multipliée en cas de succès). Jusqu’à un club plus {fav_max}
-        sélections nationales dans Mon espace.</li>
+    <li><strong>Simple</strong>&nbsp;: chaque pari compte seul et rapporte sa cote, arrondie. Une cote de
+        3,45 rapporte 3&nbsp;points.</li>
+    <li><strong>Combiné</strong> (2 à 8 matchs)&nbsp;: tout doit être bon. Les cotes se multiplient entre
+        elles, puis par le nombre de matchs. Trois paris à 2,00 donnent 2 × 2 × 2 × 3 = 24&nbsp;points.</li>
+    <li><strong>Multiple</strong> (3 à 8 matchs)&nbsp;: tu choisis combien de paris doivent être bons, par
+        exemple 2 sur 3. Le gain est la moyenne de toutes les combinaisons possibles, celles qui ratent
+        comptant pour zéro, multipliée par le nombre de matchs.</li>
+    <li><strong>Mon équipe</strong>&nbsp;: +{pts_fav_win}&nbsp;points, en simple seulement. Jusqu’à un club plus
+        {fav_max} sélections nationales dans Mon espace.</li>
 </ul>
 <p>
-    Important&nbsp;: <strong>aucun marché ne retire de points</strong> en cas d’échec. Score exact
-    et équipe préférée sont des bonus purs (vous gagnez ou vous marquez 0). Un vainqueur
-    (1x2) raté ne retire rien non plus&nbsp;: seule la série repart à zéro. Le total de points et
-    le score de saison ne descendent jamais sous zéro.
+    Un ticket combiné ou multiple rapporte 100&nbsp;points au maximum, et ne prend qu’un pari par match.
+    Un même pari ne se joue qu’une fois&nbsp;: dans un ticket, ou en simple.
+    <strong>Un pari raté ne retire jamais de points.</strong>
+</p>
+
+<h2>Les paris proposés</h2>
+<p>
+    Au football&nbsp;: résultat, double chance, écart, victoire sans prendre de but, plus ou moins de buts,
+    les deux équipes marquent, nombre de buts, total pair ou impair, score exact, et la mi-temps sur les
+    grands championnats. Au basket&nbsp;: vainqueur, écart, plus ou moins de points, total pair ou impair.
 </p>
 
 <h2>Série de bons 1x2</h2>
 <p>
     La série compte les vainqueurs corrects d’affilée. Elle multiplie uniquement les gains du
-    marché 1x2 (pas les bonus score / buteur / fav), selon des paliers&nbsp;:
+    résultat (1 / N / 2) joué en simple, selon des paliers&nbsp;:
 </p>
 <ul>
     <li>dès 2 bons d’affilée&nbsp;: ×1,5</li>
@@ -67,9 +77,9 @@ return <<<'HTML'
 <h2>Ticket, validation et indépendance des paris</h2>
 <p>
     Vous pouvez préparer plusieurs choix dans le ticket (bandeau bas sur mobile) avant de valider.
-    Une fois validés, les pronostics sont enregistrés jusqu’au résultat. Chaque marché est traité
-    séparément&nbsp;: rater le score exact n’annule pas un vainqueur correct sur le même match, et
-    inversement.
+    Une fois validés, les pronostics sont enregistrés jusqu’au résultat. Joués en
+    simple, ils sont jugés séparément&nbsp;: rater le score exact n’annule pas un vainqueur correct.
+    Si un match d’un combiné est annulé ou reporté, il compte pour une cote de 1 et le reste continue.
 </p>
 <p>
     Inutile d’être connecté pour commencer à composer&nbsp;; la connexion sert à enregistrer.

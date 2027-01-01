@@ -226,7 +226,7 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
     $points   = (int) $market['points_si_correct'];
 
     $stmt = $pdo->prepare(
-        'SELECT id, user_id, reponse FROM predictions WHERE market_id = ? AND statut = "en_attente"'
+        'SELECT id, user_id, reponse, ticket_id, points_prevus FROM predictions WHERE market_id = ? AND statut = "en_attente"'
     );
     $stmt->execute([$marketId]);
     $predictions = $stmt->fetchAll();
@@ -306,6 +306,16 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
             break;
     }
 
+    $isBet = isset(betTypes()[$type]);
+    if ($isBet && $match['resultat_1x2'] !== null && $match['resultat_1x2'] !== '') {
+        if (betWon($type, (string) $predictions[0]['reponse'], $match) === null) {
+            // match jugé sans ce qu'il faut pour ce pari (mi-temps inconnue) : pari annulé, rien de perdu
+            voidPendingPredictions($pdo, $marketId);
+            return;
+        }
+        $result = '-';
+    }
+
     if ($result === null || $result === '') {
         return;
     }
@@ -321,9 +331,15 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
     }
 
     foreach ($predictions as $pred) {
-        $correct = ($pred['reponse'] === $result);
+        $correct = $isBet ? (bool) betWon($type, (string) $pred['reponse'], $match) : ($pred['reponse'] === $result);
         $award = 0;
+        if (!empty($pred['ticket_id'])) {
+            // dans un ticket, c'est le ticket qui rapporte, et la série ne bouge pas
+            applyPredictionResult($pdo, $pred, $correct, 0, false);
+            continue;
+        }
         if ($correct) {
+            $points = (int) ($pred['points_prevus'] ?? $market['points_si_correct']);
             $award = $points;
             $streakMult = 1.0;
             if ($affectsSerie) {
@@ -355,6 +371,7 @@ function scoreMarket(PDO $pdo, array $match, array $market): void
 
 function scoreMatch(PDO $pdo, int $matchId): void
 {
+    ensureBetSchema($pdo);
     $stmt = $pdo->prepare('SELECT * FROM matches WHERE id = ? AND statut = "termine"');
     $stmt->execute([$matchId]);
     $match = $stmt->fetch();
@@ -367,4 +384,5 @@ function scoreMatch(PDO $pdo, int $matchId): void
     foreach ($stmt->fetchAll() as $market) {
         scoreMarket($pdo, $match, $market);
     }
+    refreshMatchTickets($pdo, $matchId);
 }

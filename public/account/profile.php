@@ -57,6 +57,7 @@ $activeSeason = getActiveSeason($pdo);
 $seasonPoints = $activeSeason ? getUserGeneralSeasonPoints($pdo, $profileId, (int) $activeSeason['id']) : 0;
 $stats = getUserPredictionStats($pdo, $profileId);
 $history = getUserPredictionHistory($pdo, $profileId, 12);
+$doneTickets = getUserTickets($pdo, $profileId, false, 6);
 $friendCount = countAcceptedFriends($pdo, $profileId);
 $seasonRewards = fetchUserSeasonRewards($pdo, $profileId, 5, $viewerId);
 $milestoneBadges = userMilestoneBadges((int) $profile['points_totaux']);
@@ -76,7 +77,7 @@ shopOverridePageBackground(shopEquippedBg($profile));
 
 <?php layoutTopbar($viewer, $isSelf ? 'dashboard' : 'friends'); ?>
 
-<div class="app-main app-main--espace">
+<main class="app-main">
     <?php layoutFlashes(); ?>
 
     <?php if ($previewItems !== []): ?>
@@ -86,45 +87,20 @@ shopOverridePageBackground(shopEquippedBg($profile));
     </p>
     <?php endif; ?>
 
-    <header class="dash-head">
-        <div class="dash-id">
-            <div class="dash-id-photo">
-                <?php renderUserAvatar($profile['pseudo'], 'lg', $profile['avatar_url'] ?? null); ?>
-            </div>
-            <div class="dash-id-copy">
-                <h2 class="page-title dash-id-title">
-                    <?php renderCosmeticPseudo(userDisplayName($profile), $equippedName); ?>
-                    <?php if (isSiteAdminUser($profileId)): ?>
-                        <?= adminBadgeHtml() ?>
-                    <?php endif; ?>
-                </h2>
-                <p class="page-sub dash-id-sub">
-                    <?php if ($isSelf): ?>
-                        <?= e(t('profile.self_sub')) ?>
-                    <?php elseif ($friendStatus === 'friends'): ?>
-                        <i class="fa-solid fa-user-check" aria-hidden="true"></i> <?= e(t('profile.already_friends')) ?>
-                    <?php elseif ($friendStatus === 'pending_out'): ?>
-                        <?= e(t('profile.request_sent')) ?>
-                    <?php else: ?>
-                        <?= e(t('profile.title')) ?>
-                    <?php endif; ?>
-                </p>
-                <?php
-                $favLbl = userFavoriteSportLabel($profile['sport_favori'] ?? null);
-                $bioTxt = trim((string) ($profile['bio'] ?? ''));
-                if ($favLbl !== '' || $bioTxt !== ''):
-                ?>
-                <p class="dash-id-bio">
-                    <?php if ($favLbl !== ''): ?>
-                        <span class="dash-fav-sport"><?= e($favLbl) ?></span>
-                    <?php endif; ?>
-                    <?php if ($bioTxt !== ''): ?>
-                        <?= $favLbl !== '' ? ' · ' : '' ?><?= e($bioTxt) ?>
-                    <?php endif; ?>
-                </p>
-                <?php endif; ?>
+    <div class="cols cols--side">
+        <aside class="stack">
+            <section class="panel who">
+                <div class="panel-body who-body">
+                    <?php renderUserAvatar($profile['pseudo'], 'lg', $profile['avatar_url'] ?? null); ?>
+                    <h1 class="who-name"><?php renderCosmeticPseudo(userDisplayName($profile), $equippedName); ?><?php if (isSiteAdminUser($profileId)): ?> <?= adminBadgeHtml() ?><?php endif; ?></h1>
+                    <p class="who-sub">
+                        <?php $favLbl = userFavoriteSportLabel($profile['sport_favori'] ?? null); $bioTxt = trim((string) ($profile['bio'] ?? '')); ?>
+                        @<?= e($profile['pseudo']) ?><?= $favLbl !== '' ? ' · ' . e($favLbl) : '' ?><?= $friendStatus === 'friends' && !$isSelf ? ' · ' . e(t('profile.already_friends')) : '' ?><?= $friendStatus === 'pending_out' ? ' · ' . e(t('profile.request_sent')) : '' ?>
+                    </p>
+                    <?php if ($bioTxt !== ''): ?><p class="who-bio"><?= e($bioTxt) ?></p><?php endif; ?>
+                    <?php if ($isSelf): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('account/dashboard.php?vue=profil')) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> <?= e(t('dash.personalize')) ?></a><?php endif; ?>
                 <?php if (!$isSelf && ($friendStatus === 'friends' || $friendStatus === 'pending_in' || $friendStatus !== 'pending_out')): ?>
-                <div class="profile-head-actions">
+                <div class="who-act">
                     <?php if ($friendStatus === 'friends'): ?>
                         <a href="<?= e(url('account/friends.php')) ?>" class="btn btn-primary btn-sm">
                             <i class="fa-solid fa-users" aria-hidden="true"></i> <?= e(t('profile.see_friends')) ?>
@@ -151,130 +127,32 @@ shopOverridePageBackground(shopEquippedBg($profile));
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
-            </div>
+                    <div class="look-stage"><?php renderKitPlayer($profile, userKitJersey($profile, shopOwnedIds($pdo, $profileId))); ?></div>
+                </div>
+            </section>
+        </aside>
+        <div class="stack">
+            <?php renderTiles([
+                [(int) $seasonPoints, t('dash.season')],
+                [(int) $profile['points_totaux'], t('profile.points_total')],
+                [(int) $profile['serie_en_cours'], t('profile.streak')],
+                [$stats['total'] > 0 ? (int) $stats['rate'] . ' %' : '–', t('dash.rate')],
+                [(int) $stats['wins'] . ' / ' . (int) $stats['total'], t('dash.wins')],
+                [(int) $friendCount, t('friends.title')],
+            ]); ?>
+            <section class="panel">
+                <div class="panel-head"><?= e(t('dash.season_badges')) ?></div>
+                <div class="panel-body"><?php renderTrophies($milestoneBadges, $seasonRewards); ?></div>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><?= e(t('profile.results')) ?></div>
+                <div class="panel-body panel-body--flush">
+                    <?php if ($history || $doneTickets): ?><?php renderPronoHistory($history, $doneTickets); ?><?php else: ?><p class="empty-msg"><?= e(t('profile.no_resolved')) ?></p><?php endif; ?>
+                </div>
+            </section>
         </div>
-    </header>
-
-    <section class="panel dash-stats-panel" aria-label="<?= e(t('profile.title')) ?>">
-        <div class="dash-stats">
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $seasonPoints ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.season')) ?></span>
-            </div>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $profile['points_totaux'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('profile.points_total')) ?></span>
-            </div>
-            <?php if ($isSelf): ?>
-            <a class="dash-stat" href="<?= e(url('account/friends.php')) ?>">
-                <span class="dash-stat-val"><?= (int) $friendCount ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.my_friends')) ?></span>
-            </a>
-            <?php else: ?>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $friendCount ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.my_friends')) ?></span>
-            </div>
-            <?php endif; ?>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $profile['serie_en_cours'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('profile.streak')) ?></span>
-            </div>
-        </div>
-        <?php if ($stats['total'] > 0): ?>
-        <div class="dash-stats dash-stats--perf">
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $stats['rate'] ?>%</span>
-                <span class="dash-stat-lbl"><?= e(t('dash.rate')) ?></span>
-            </div>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $stats['wins'] ?>/<?= (int) $stats['total'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.wins')) ?></span>
-            </div>
-            <div class="dash-stat">
-                <span class="dash-stat-val"><?= (int) $stats['points'] ?></span>
-                <span class="dash-stat-lbl"><?= e(t('dash.pts_hist')) ?></span>
-            </div>
-        </div>
-        <?php else: ?>
-        <p class="empty-msg profile-empty"><?= e(t('profile.no_resolved')) ?></p>
-        <?php endif; ?>
-    </section>
-
-    <?php renderKitDollCard($profile, $isSelf); ?>
-
-    <?php if (!empty($milestoneBadges)): ?>
-    <section class="panel panel-spaced">
-        <div class="panel-head"><?= e(t('shop.milestones')) ?></div>
-        <div class="panel-body">
-            <ul class="milestone-list">
-                <?php foreach ($milestoneBadges as $badge): ?>
-                <li class="milestone-item">
-                    <?php renderMilestoneBadge($badge); ?>
-                    <span class="milestone-meta"><?= e(milestoneBadgeDesc($badge)) ?></span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <?php if (!empty($seasonRewards)): ?>
-    <section class="panel panel-spaced">
-        <div class="panel-head"><?= e(t('dash.season_badges')) ?></div>
-        <div class="panel-body">
-            <ul class="season-rewards-list">
-                <?php foreach ($seasonRewards as $reward): ?>
-                <li class="season-reward-item">
-                    <?php renderSeasonRewardBadge($reward); ?>
-                    <span class="season-reward-meta">
-                        <strong><?= e($reward['community_name'] ?? '') ?></strong>
-                        <span><?php
-                            $streak = (int) ($reward['streak'] ?? 1);
-                            if ($streak >= 2) {
-                                echo e(t('season.streak_meta', ['n' => $streak]));
-                            } else {
-                                echo e(t('com.top_n', ['n' => (int) $reward['classement']]));
-                            }
-                        ?></span>
-                    </span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <?php if (!empty($history)): ?>
-    <section class="panel history-panel" id="historyPanel">
-        <div class="panel-head"><?= e(t('dash.history_title')) ?></div>
-        <div class="panel-body">
-            <ul class="history-list">
-                <?php foreach ($history as $h):
-                    $pres = predictionHistoryPresentation($h);
-                    $pick = formatPickLabel($h, (string) ($h['reponse'] ?? ''));
-                ?>
-                <li class="history-item history-item--<?= $pres['item_class'] ?>">
-                    <div class="history-top">
-                        <span class="history-match"><?= e($h['equipe_home']) ?> – <?= e($h['equipe_away']) ?></span>
-                        <span class="history-badge history-badge--<?= $pres['badge_class'] ?>">
-                            <?= e($pres['badge_label']) ?>
-                        </span>
-                    </div>
-                    <div class="history-detail">
-                        <span><?= e(marketTypeLabel($h['market_type'] ?? '')) ?> : <strong><?= e($pick) ?></strong></span>
-                        <span class="history-result"><?= e(t('dash.result_label', ['result' => $pres['result']])) ?></span>
-                    </div>
-                    <?php if (!empty($h['resolved_at'])): ?>
-                    <time class="history-time"><?= e(formatMatchWhen($h['resolved_at'])) ?></time>
-                    <?php endif; ?>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </section>
-    <?php endif; ?>
-</div>
+    </div>
+</main>
 
 <?php layoutFooter(); ?>
 </body>

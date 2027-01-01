@@ -12,7 +12,7 @@ $user = currentUser($pdo);
 <body>
 <?php layoutTopbar($user, 'matchs'); ?>
 
-<main class="app-main app-main-wide legal-page">
+<main class="app-main legal-page">
     <h1 class="page-title"><?= e(t('howto.title')) ?></h1>
     <p class="page-sub"><?= e(t('howto.lead')) ?></p>
     <?php guideCrossNav('howto'); ?>

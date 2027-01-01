@@ -14,7 +14,7 @@ $host = legalHost();
 <body>
 <?php layoutTopbar($user); ?>
 
-<main class="app-main app-main-wide legal-page">
+<main class="app-main legal-page">
     <h1 class="page-title"><?= e(t('legal.mentions.h1')) ?></h1>
     <p class="page-sub"><?= e(legalUpdatedLabel()) ?></p>
     <?php if (currentLang() === 'en'): ?>
