@@ -561,3 +561,4 @@ html.v2 body > .site-footer { margin-top: auto; }
 .v2 .cabine { text-align: left; }
 @media (max-width: 768px) { .v2 .pline { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .v2 .cabine-choix .bets-tab { padding: 0.5rem 0.42rem; font-size: 0.83rem; } }
+@media (max-width: 768px) { .v2 .ticket-item { padding-right: 3rem; } }
